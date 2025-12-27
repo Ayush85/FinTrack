@@ -11,6 +11,8 @@ export const TRANSACTION_CATEGORIES = {
   OTHER: 'Other',
 } as const;
 
+export type TransactionCategory = typeof TRANSACTION_CATEGORIES[keyof typeof TRANSACTION_CATEGORIES];
+
 export const TRANSACTION_TYPES = {
   CREDIT: 'Credit',
   DEBIT: 'Debit',

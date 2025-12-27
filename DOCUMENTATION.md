@@ -34,7 +34,6 @@ FinTrack/
 │   ├── assets/            # SVG Logo and static resources
 │   ├── components/        # UI Components (Atomic Design)
 │   │   ├── ui/            # Reusable primitive components (Logo, etc.)
-│   │   └── ...            # Feature-specific components (TransactionCard, etc.)
 │   ├── constants/         # Centralized Theme, Config, and Enums
 │   ├── hooks/             # Custom React Hooks (Business Logic separation)
 │   ├── services/          # API/Native Service wrappers (SMS Parser)
@@ -57,16 +56,13 @@ Located in `src/services/transactionService.ts`.
 This is the "brain" of the app. It uses Regex to identify:
 - **Amounts**: Detects `NPR`, `Rs.`, and `Rs` followed by numbers and commas.
 - **Transaction Types**:
-    - `Debit`: Patterns include "debited", "spent", "paid", "dr.", etc.
-    - `Credit`: Patterns include "credited", "deposit", "received", "cr.", etc.
-- **Categories**: Detects "wallet load", "recharge", "top-up" to categorize expenses automatically.
+    - `Debit`: Patterns include "debited", "spent", "paid", "dr.", "dr:", "sent to", etc.
+    - `Credit`: Patterns include "credited", "deposit", "received", "cr.", "cr:", "cash back", etc.
+- **Categories**: Detects "wallet load", "recharge", "top-up", "package activated" to categorize expenses automatically.
 
 ### C. Financial Analysis Utility
 Located in `src/utils/index.ts`.
-The `analyzeTransactions` function iterates through parsed data to calculate:
-- **Today's Spend/Credit**
-- **This Week's Spend/Credit**
-- **This Month's Spend/Credit**
+The `analyzeTransactions` function iterates through parsed data to calculate summary objects for Today, Week, and Month.
 
 ---
 
@@ -77,31 +73,29 @@ The `analyzeTransactions` function iterates through parsed data to calculate:
 - **Transaction Colors**: Green for Credit (`#43a047`), Red for Debit (`#e53935`).
 - **Cards**: White with 90% opacity for a glassmorphism feel over gradients.
 
-### Key Components
-1. **StatisticsSection**: Displays summary cards for different timeframes.
-2. **FilterTabs**: Allows switching between 'All', 'Debit', and 'Credit' views.
-3. **TransactionCard**: Detailed view of an individual SMS alert (Amount, Date, Message, Category).
+### Logo Implementation
+The logo is implemented as a functional SVG component in `src/components/ui/Logo.tsx`. This ensures the branding is always sharp regardless of screen density.
 
 ---
 
-## 6. Data Privacy & Permissions
-- **READ_SMS**: Sensitive permission required.
-- **Security Protocol**: No data is transmitted to an external server. The app functions entirely offline for data processing.
-- **Transparency**: Clear disclosures provided in the `PRIVACY_POLICY.md` and through in-app permission requests.
+## 6. Google Play Data Safety (Reference)
+When filling out the Play Store Data Safety form, use these values based on the app's architecture:
+
+- **Is data collected?**: No (Technically, data stays on-device. If you prefer to be "Extra Transparent," select Yes for Financial Info/SMS and mark it as "Not Shared").
+- **Is data shared?**: No (Absolutely no third-party transmission).
+- **Data Types to declare (if opting for transparency)**:
+    - **Financial info**: "Other financial info" (Transaction history).
+    - **Messages**: "SMS messages" (Parsed locally).
+- **Processing**: All data processing is local.
 
 ---
 
-## 7. Web/WebApp Extension Guide
-If building a companion website or web app, consider the following:
-
-### Marketing Website
-- **Hero Section**: Feature the SVG logo and high-res screenshots of the dashboard.
-- **Privacy Section**: Highlight the "Local Only" processing to build trust.
-- **Download CTA**: Links to the Google Play Console listing (once published).
-
-### Web App (Future Considerations)
-- **Manual Data Import**: Since web browsers cannot read SMS, the web version would require users to upload CSV exports from their banking apps.
-- **Cloud Sync**: To move data from Mobile to Web, a secure backend (Firebase/Node.js) would be needed, requiring an update to the Privacy Policy.
+## 7. App Icon Maintenance
+To update the app icon in the future:
+1. Use **Android Studio Image Asset Studio** (Right-click `android` folder -> New -> Image Asset).
+2. Select `src/assets/logo.svg` as the source.
+3. Set the background color to `#8C8CFF`.
+4. Run `./gradlew clean` in the `android` directory before rebuilding.
 
 ---
 
@@ -109,3 +103,4 @@ If building a companion website or web app, consider the following:
 - **Package Name**: `com.infoharness.fintrack`
 - **Build Command**: `cd android && ./gradlew bundleRelease`
 - **Signing**: Requires `fintrack.keystore` defined in `gradle.properties`.
+- **Permissions**: `READ_SMS` (Requires Permissions Declaration in Play Console).

@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.BACKGROUND.ACTIVE_FILTER,
     },
     valueTextDay: {
-        fontSize: 56,
+        fontSize: 44,
         fontWeight: 'bold',
         color: COLORS.TEXT.PRIMARY,
         marginRight: 8,
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     valueTextWeek: {
-        fontSize: 48,
+        fontSize: 36,
         fontWeight: 'bold',
         color: COLORS.TEXT.PRIMARY,
         marginRight: 6,
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
         marginBottom: 6,
     },
     valueTextMonth: {
-        fontSize: 40,
+        fontSize: 32,
         fontWeight: 'bold',
         color: COLORS.TEXT.PRIMARY,
         marginRight: 4,

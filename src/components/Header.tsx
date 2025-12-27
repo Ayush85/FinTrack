@@ -1,7 +1,6 @@
 import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { HEADER_IMAGES, COLORS } from '../constants';
-import Logo from './ui/Logo';
 
 export const Header: React.FC = () => (
     <View style={styles.headerContainer}>
@@ -20,7 +19,11 @@ export const Header: React.FC = () => (
                 style={styles.headerImage}
             />
         </View>
-        <Logo size={52} />
+        <Image
+            source={require('../assets/logo.png')}
+            style={{ width: 52, height: 52 }}
+            resizeMode="contain"
+        />
     </View>
 );
 

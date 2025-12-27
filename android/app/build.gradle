@@ -83,8 +83,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Bumped for Play release
-        versionCode 2
-        versionName "1.0.1"
+        versionCode 7
+        versionName "1.0.7"
         // Generate native debug symbols for Play Console (native .so symbol files)
         // This produces a zip at: app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip
         ndk {
