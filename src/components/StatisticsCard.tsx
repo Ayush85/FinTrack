@@ -22,7 +22,7 @@ export const StatisticsCard: React.FC<StatisticsCardProps> = ({
         <View style={styles.cardValues}>
             {values.map((item, index) => (
                 <View style={styles.valueRow} key={index}>
-                    <Text style={textStyle}>{item.amount}</Text>
+                    <Text style={textStyle}>NPR {item.amount}</Text>
                     <Icon
                         name={item.iconName}
                         size={24}
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     },
     cardTitle: {
         color: COLORS.TEXT.PRIMARY,
-        fontSize: 16,
+        fontSize: 24,
         fontWeight: 'bold',
         marginBottom: 4,
     },

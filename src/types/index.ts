@@ -1,12 +1,9 @@
+import { TransactionCategory } from "../constants";
+
 export interface Transaction {
   type: 'Credit' | 'Debit' | 'Recharge';
   amount: number;
-  category:
-    | 'Wallet Load'
-    | 'Mobile Recharge'
-    | 'Deposit'
-    | 'Withdrawal'
-    | 'Other';
+  category: TransactionCategory;
   message: string;
   address: string;
   date: Date | null;

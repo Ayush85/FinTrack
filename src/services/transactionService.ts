@@ -1,4 +1,5 @@
 import {NativeModules, PermissionsAndroid, Alert} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Transaction, SMSMessage} from '../types';
 import {TRANSACTION_CATEGORIES, TRANSACTION_TYPES} from '../constants';
 
@@ -6,14 +7,29 @@ const {SMSModule} = NativeModules;
 
 /**
  * Service class for handling SMS permissions and transaction parsing
+ * Logic updated to match Python SMS Labeler implementation
  */
 export class TransactionService {
   /**
-   * Requests SMS permission from the user
-   * @returns Promise<boolean> - True if permission granted, false otherwise
+   * Requests SMS permission from the user with mandatory in-app explanation
    */
   static async requestSMSPermission(): Promise<boolean> {
     try {
+      const alreadyGranted = await PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.READ_SMS,
+      );
+      if (alreadyGranted) {
+        try {
+          await AsyncStorage.setItem('fintrack_sms_permission_explained', 'true');
+        } catch (e) {}
+        return true;
+      }
+    } catch (err) {
+      console.warn('Permission check failed:', err);
+    }
+
+    const explained = await AsyncStorage.getItem('fintrack_sms_permission_explained');
+    if (explained === 'true') {
       const granted = await PermissionsAndroid.request(
         PermissionsAndroid.PERMISSIONS.READ_SMS,
         {
@@ -22,30 +38,52 @@ export class TransactionService {
           buttonPositive: 'OK',
         },
       );
-
-      if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
-        Alert.alert(
-          'Permission Denied',
-          'FinTrack cannot read SMS without permission.',
-        );
-        return false;
-      }
-
-      return true;
-    } catch (err) {
-      console.warn('Error requesting SMS permission:', err);
-      return false;
+      return granted === PermissionsAndroid.RESULTS.GRANTED;
     }
+
+    return new Promise<boolean>(resolve => {
+      Alert.alert(
+        'Why we need SMS access',
+        'FinTrack reads only financial SMS to detect expenses. Personal messages are never stored or shared.',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          {
+            text: 'Continue',
+            onPress: async () => {
+              try {
+                const granted = await PermissionsAndroid.request(
+                  PermissionsAndroid.PERMISSIONS.READ_SMS,
+                  {
+                    title: 'SMS Permission',
+                    message: 'FinTrack needs access to your SMS to track expenses.',
+                    buttonPositive: 'OK',
+                  },
+                );
+                if (granted === PermissionsAndroid.RESULTS.GRANTED) {
+                  await AsyncStorage.setItem('fintrack_sms_permission_explained', 'true');
+                  resolve(true);
+                } else {
+                  Alert.alert('Permission Denied', 'FinTrack cannot read SMS without permission.');
+                  resolve(false);
+                }
+              } catch (err) {
+                resolve(false);
+              }
+            },
+          },
+        ],
+        {cancelable: false},
+      );
+    });
   }
 
   /**
    * Fetches SMS messages from the device
-   * @returns Promise<SMSMessage[]> - Array of SMS messages
    */
   static async fetchSMSMessages(): Promise<SMSMessage[]> {
     try {
       const messages: SMSMessage[] = await SMSModule.getMessages();
-      // fetched messages returned
+      console.log(`Fetched ${messages.length} SMS messages`);
       return messages;
     } catch (error) {
       console.error('Error fetching SMS:', error);
@@ -54,237 +92,123 @@ export class TransactionService {
   }
 
   /**
-   * Parses SMS messages to extract transaction information
-   * @param messages - Array of SMS messages to parse
-   * @returns Transaction[] - Array of parsed transactions
+   * Python-style Amount Extraction helper
+   */
+  private static extractAmount(text: string): number | null {
+    const amountPatterns = [
+      /of\s*([\d,]+\.\d{2})/i,
+      /NPR\s*([\d,]+\.\d{2})/i,
+      /Amount[: ]\s*([\d,]+\.?[\d]*)/i,
+      /Amount\s*[:]?\s*([\d,]+\.\d{2})/i,
+      /Amount:\s*([\d,]+)/i,
+    ];
+
+    for (const p of amountPatterns) {
+      const match = text.match(p);
+      if (match) {
+        const raw = match[1].replace(/,/g, '');
+        return parseFloat(raw);
+      }
+    }
+    // Fallback: look for a bare number with decimal
+    const fallback = text.match(/([\d,]+\.\d{2})/);
+    if (fallback) {
+      return parseFloat(fallback[1].replace(/,/g, ''));
+    }
+    return null;
+  }
+
+  /**
+   * Main Parsing Logic: Matches Python classification logic
    */
   static parseTransactions(messages: SMSMessage[]): Transaction[] {
     return messages
       .map(msg => {
         const body = msg.body || '';
-        const lowered = body.toLowerCase();
+        const address = msg.address || '';
+        const tl = body.toLowerCase();
 
-        // Skip irrelevant or failed messages (OTP, failures, confirmations not about money)
-        const skipPattern = /(?:failed|declined|cancelled|otp|one time password|password|pin|invalid|rejected|unsuccessful|not successful)/i;
-        if (skipPattern.test(lowered)) {
+        // 1. Python Check: If sender address is digits-only, treat as non-transactional
+        if (address && /^\d+$/.test(address)) {
           return null;
         }
 
-        // Keyword lists
-        const debitKeywords = [
-          'debited',
-          'spent',
-          'paid',
-          'withdrawn',
-          'purchase',
-          'pos',
-          'atm',
-          'payment',
-          'transfer to',
-          'sent to',
-          'dr.',
-          'dr:',
-          'payment for',
-          'deducted',
-        ];
-        const creditKeywords = [
-          'credited',
-          'deposit',
-          'deposited',
-          'received',
-          'refunded',
-          'transfer from',
-          'received from',
-          'salary',
-          'income',
-          'bonus',
-          'cr.',
-          'cr:',
-          'cash back',
-        ];
-        const walletLoadKeywords = ['wallet load', 'esewa', 'khalti', 'wallet topup', 'load wallet', 'wallet load'];
-        const rechargeKeywords = ['recharge', 'topup', 'top-up', 'data pack', 'package activated', 'airtel recharge', 'ntc recharge'];
-        const atmKeywords = ['atm withdrawal', 'withdrawn at', 'atm'];
+        // 2. Python detect_platform logic
+        let platform = "";
+        if (/esewa/i.test(body)) platform = "Esewa";
+        else if (/khalti/i.test(body)) platform = "Khalti";
+        else if (/NMB/i.test(address) || /\bnmb\b/i.test(tl)) platform = "NMB";
+        else if (/NABIL/i.test(address) || /nabil|nbank/i.test(tl)) platform = "Nabil";
+        else if (address === "1415" || /ntc|nt prepaid|topup|telecom|nepal telecom/i.test(body)) platform = "NT";
 
-        // Amount extraction attempts (multiple fallbacks)
-        // 1) Currency prefix/suffix like Rs, INR, NPR, ₹, रु
-        const currencyRegex = /(?:rs\.?|inr|npr|₹|रु)\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:rs\.?|inr|npr|₹|रु)/i;
-        let amountMatch = lowered.match(currencyRegex);
-
-        // 2) 'amount' label near number
-        if (!amountMatch) {
-          amountMatch = lowered.match(/amount\s*(?:is|:)?\s*([\d,]+(?:\.\d{1,2})?)/i);
+        // 3. Python detect_type logic
+        let tx_type_label = "";
+        if (/wallet load|load wallet|load for/i.test(tl)) {
+          tx_type_label = "wallet_load";
+        } else if (/fund transfer|to A\/C/i.test(body)) {
+          tx_type_label = "fund_transfer";
+        } else if (/withdrawn by|atm wdl|cash wd/i.test(tl)) {
+          tx_type_label = "bank_withdrawal";
+        } else if (/deposited by|has been deposited|deposited/i.test(tl)) {
+          tx_type_label = "bank_deposit";
+        } else if (/topup|top up|prepaid/i.test(tl)) {
+          tx_type_label = "prepaid_topup";
+        } else if (/ecom pur|payment successful|payment to/i.test(tl)) {
+          tx_type_label = "bank_withdrawal";
         }
 
-        // 3) generic number fallback, prefer numbers near transaction keywords
-        let amount: number | null = null;
-        let amountIndex = -1;
+        const amount = TransactionService.extractAmount(body);
 
-        if (amountMatch) {
-          const raw = (amountMatch[1] || amountMatch[2] || '').replace(/,/g, '');
-          amount = parseFloat(raw);
-          amountIndex = lowered.indexOf(amountMatch[0]);
-        } else {
-          // find all numeric tokens
-          const rawNums = Array.from(lowered.matchAll(/[\d,]+(?:\.\d{1,2})?/g)).map(m => ({text: m[0], index: m.index ?? -1}));
-          if (rawNums.length) {
-            // filter out tokens that look like phone numbers or long account numbers
-            const candidateNums = rawNums.filter(n => {
-              const digitsOnly = n.text.replace(/[^\d]/g, '');
-              const hasDecimal = /\./.test(n.text);
-              // treat as amount candidate if it has decimal or is reasonably short (<7 digits)
-              return hasDecimal || digitsOnly.length < 7;
-            });
-
-            const keywordList = [...debitKeywords, ...creditKeywords, ...walletLoadKeywords, ...rechargeKeywords, ...atmKeywords, 'fund transfer', 'transfer to', 'transfer from'];
-            let best: {text: string; index: number} | null = null;
-            let bestScore = -Infinity;
-
-            const scoreFor = (n: {text: string; index: number}) => {
-              const text = n.text;
-              const idx = n.index;
-              let score = 0;
-              if (/\./.test(text)) score += 50; // decimals are strong indicator of amount
-              const digitsOnly = text.replace(/[^\d]/g, '');
-              score += Math.max(0, 20 - digitsOnly.length); // shorter numbers score higher
-
-              // proximity to currency words
-              const before = lowered.slice(Math.max(0, (idx || 0) - 15), (idx || 0));
-              const after = lowered.slice((idx || 0), (idx || 0) + 15);
-              if (/(?:rs\.?|inr|npr|₹|रु)/i.test(before + after)) score += 40;
-              if (/\b(of|amount|amt)\b/i.test(before)) score += 30;
-
-              // proximity to transaction keywords (prefer closer)
-              for (const kw of keywordList) {
-                const kIdx = lowered.indexOf(kw);
-                if (kIdx === -1) continue;
-                const dist = Math.abs((idx || 0) - kIdx);
-                score += Math.max(0, 20 - dist / 5);
-              }
-
-              return score;
-            };
-
-            const candidates = candidateNums.length ? candidateNums : rawNums;
-            for (const n of candidates) {
-              const s = scoreFor(n);
-              if (!best || s > bestScore) {
-                bestScore = s;
-                best = n;
-              }
-            }
-
-            if (best) {
-              amount = parseFloat(best.text.replace(/,/g, ''));
-              amountIndex = best.index;
-            }
-          }
+        // Fallback from Python: if platform is wallet and amount exists
+        if (!tx_type_label && (platform === "Esewa" || platform === "Khalti") && amount !== null) {
+          tx_type_label = "wallet_load";
         }
 
-        if (!amount || isNaN(amount) || amount <= 0) {
+        // Only proceed if it's classified as transactional
+        if (!tx_type_label || amount === null) {
           return null;
         }
 
-        // Pre-check explicit transfer / credit / debit phrases for higher accuracy
-        const transferToRegex = /\b(fund transfer of|transfer of|transfer to)\b/i;
-        const transferFromRegex = /\b(transfer from|fund transfer from)\b/i;
-        const withdrawnRegex = /\bwithdrawn\b|\bwithdrawn by\b/i;
-        const debitedRegex = /\bdebited\b|\bdebited by\b|\bdeducted\b|\bpaid to\b/i;
-        const creditedRegex = /\bcredited\b|\bdeposited\b|\bcredited with\b|\bdeposit by\b/i;
+        // 4. CR/DR Detection (CR = Credit, DR = Debit)
+        let type: 'Credit' | 'Debit' | 'Recharge' = TRANSACTION_TYPES.DEBIT;
+        
+        // Python-style check for deposit/credit status
+        const isCredit = tx_type_label === "bank_deposit" || 
+                         /credited|deposited|received|cr\.|cr:|refund/i.test(tl);
 
-        // Decide transaction type by proximity of keywords to the amount (more robust)
-        const findClosestKeyword = (keywords: string[]) => {
-          let closest: {kw: string; dist: number} | null = null;
-          for (const kw of keywords) {
-            const idx = lowered.indexOf(kw);
-            if (idx === -1) continue;
-            const dist = Math.abs(idx - (amountIndex === -1 ? 0 : amountIndex));
-            if (!closest || dist < closest.dist) closest = {kw, dist};
-          }
-          return closest;
-        };
-
-        // include 'fund transfer'/'transfer to/from' detection
-        const debitClosest = findClosestKeyword(debitKeywords.concat(['fund transfer', 'transfer to']));
-        const creditClosest = findClosestKeyword(creditKeywords.concat(['transfer from']));
-
-        let type: 'Credit' | 'Debit' | 'Recharge' | null = null;
-
-        const hasWalletLoad = walletLoadKeywords.some(k => lowered.includes(k));
-        const hasRecharge = rechargeKeywords.some(k => lowered.includes(k));
-        const hasTransferTo = transferToRegex.test(lowered) || /\bto\s+a?\/?c\b/i.test(lowered);
-        const hasTransferFrom = transferFromRegex.test(lowered) || /\bfrom\s+a?\/?c\b/i.test(lowered);
-        const hasWithdrawn = withdrawnRegex.test(lowered);
-        const hasDebited = debitedRegex.test(lowered);
-        const hasCredited = creditedRegex.test(lowered);
-
-        // Priority-based decision
-        if (hasWalletLoad) {
-          type = TRANSACTION_TYPES.DEBIT;
-        } else if (hasRecharge) {
+        if (tx_type_label === "prepaid_topup") {
           type = TRANSACTION_TYPES.RECHARGE;
-        } else if (hasTransferTo || hasWithdrawn || hasDebited) {
-          type = TRANSACTION_TYPES.DEBIT;
-        } else if (hasTransferFrom || hasCredited) {
-          type = TRANSACTION_TYPES.CREDIT;
-        } else if (debitClosest && (!creditClosest || debitClosest.dist <= creditClosest.dist)) {
-          type = TRANSACTION_TYPES.DEBIT;
-        } else if (creditClosest) {
-          type = TRANSACTION_TYPES.CREDIT;
+        } else if (isCredit) {
+          type = TRANSACTION_TYPES.CREDIT; // CR
+        } else {
+          type = TRANSACTION_TYPES.DEBIT;  // DR
         }
 
-        if (!type) {
-          return null;
-        }
-
-        // Category heuristics
-        let category:
-          | 'Wallet Load'
-          | 'Mobile Recharge'
-          | 'Deposit'
-          | 'Withdrawal'
-          | 'Other' = TRANSACTION_CATEGORIES.OTHER;
-
-        if (walletLoadKeywords.some(k => lowered.includes(k))) {
-          category = TRANSACTION_CATEGORIES.WALLET_LOAD;
-        } else if (rechargeKeywords.some(k => lowered.includes(k))) {
-          category = TRANSACTION_CATEGORIES.MOBILE_RECHARGE;
-        } else if (type === TRANSACTION_TYPES.CREDIT) {
-          category = TRANSACTION_CATEGORIES.DEPOSIT;
-        } else if (type === TRANSACTION_TYPES.DEBIT && atmKeywords.some(k => lowered.includes(k))) {
-          category = TRANSACTION_CATEGORIES.WITHDRAWAL;
-        } else if (type === TRANSACTION_TYPES.DEBIT) {
-          category = TRANSACTION_CATEGORIES.WITHDRAWAL;
-        }
-
-        const date: Date | null = msg.date ? new Date(Number(msg.date)) : null;
-
-        const parsed = {
+        return {
           type,
           amount,
-          category,
-          message: msg.body,
-          address: msg.address,
-          date,
-        };
-
-        return parsed;
+          category:tx_type_label,
+          message: body,
+          address: address,
+          platform: platform,
+          date: msg.date ? new Date(Number(msg.date)) : new Date(),
+        } as Transaction;
       })
       .filter((txn): txn is Transaction => txn !== null);
   }
 
   /**
-   * Main method to fetch and parse SMS transactions
-   * @returns Promise<Transaction[]> - Array of parsed transactions
+   * Main method called by UI
    */
   static async getTransactions(): Promise<Transaction[]> {
-    const hasPermission = await this.requestSMSPermission();
+    // Note: Always use class name for static methods to avoid 'undefined' context errors
+    const hasPermission = await TransactionService.requestSMSPermission();
 
     if (!hasPermission) {
       throw new Error('SMS permission denied');
     }
 
-    const messages = await this.fetchSMSMessages();
-    return this.parseTransactions(messages);
+    const messages = await TransactionService.fetchSMSMessages();
+    return TransactionService.parseTransactions(messages);
   }
 }
