@@ -1,7 +1,7 @@
 import {NativeModules, PermissionsAndroid, Alert} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Transaction, SMSMessage} from '../types';
-import {TRANSACTION_CATEGORIES, TRANSACTION_TYPES} from '../constants';
+import { TRANSACTION_TYPES} from '../constants';
 
 const {SMSModule} = NativeModules;
 
@@ -21,7 +21,7 @@ export class TransactionService {
       if (alreadyGranted) {
         try {
           await AsyncStorage.setItem('fintrack_sms_permission_explained', 'true');
-        } catch (e) {}
+        } catch {}
         return true;
       }
     } catch (err) {
@@ -66,7 +66,7 @@ export class TransactionService {
                   Alert.alert('Permission Denied', 'FinTrack cannot read SMS without permission.');
                   resolve(false);
                 }
-              } catch (err) {
+              } catch {
                 resolve(false);
               }
             },
