@@ -12,6 +12,10 @@
 # FinTrack's SMS reader is called from JavaScript by name, so R8 must keep it.
 -keep class com.infoharness.fintrack.SMSModule { *; }
 -keep class com.infoharness.fintrack.SMSPackage { *; }
+-keep class com.infoharness.fintrack.AppLockModule { *; }
+-keep class com.infoharness.fintrack.ExportModule { *; }
+-keep class com.infoharness.fintrack.WidgetModule { *; }
+-keep class com.infoharness.fintrack.SpendWidgetProvider { *; }
 -keepclassmembers class * extends com.facebook.react.bridge.BaseJavaModule {
     @com.facebook.react.bridge.ReactMethod *;
 }

@@ -10,6 +10,23 @@ export interface Transaction {
   address: string;
   platform: string;
   date: Date;
+  /** Where it came from. SMS transactions are rebuilt from the inbox on every refresh. */
+  source?: 'sms' | 'manual';
+  /** The user's own note. */
+  note?: string;
+  /** Readable merchant or counterparty, e.g. "Daraz". */
+  merchant?: string;
+  /** Bank or wallet account, e.g. "Nabil Bank ••1234", or "Cash". */
+  account?: string;
+  /** True when the user changed an SMS transaction. */
+  edited?: boolean;
+}
+
+export interface DateRange {
+  /** Start of the first day, inclusive. */
+  from: Date | null;
+  /** Any time on the last day, inclusive. */
+  to: Date | null;
 }
 
 export interface ExpenseAnalysis {

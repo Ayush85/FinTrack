@@ -1,13 +1,23 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {AppState} from 'react-native';
 import {Transaction} from '../types';
-import {SmsPermissionError, TransactionService} from '../services/transactionService';
+import {
+  SmsPermissionError,
+  TransactionService,
+} from '../services/transactionService';
 import {analyzeTransactions} from '../utils';
+import {applyUserData} from '../services/userData';
+import {useUserData} from '../state/userData';
 
-export type LoadError = {message: string; permissionBlocked: boolean; permissionDenied: boolean};
+export type LoadError = {
+  message: string;
+  permissionBlocked: boolean;
+  permissionDenied: boolean;
+};
 
 export const useTransactions = () => {
-  const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
+  const [smsTransactions, setSmsTransactions] = useState<Transaction[]>([]);
+  const {data: userData} = useUserData();
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<LoadError | null>(null);
@@ -16,12 +26,15 @@ export const useTransactions = () => {
     setRefreshing(true);
     try {
       const transactions = await TransactionService.getTransactions();
-      setAllTransactions(transactions);
+      setSmsTransactions(transactions);
       setError(null);
     } catch (err) {
       const isPerm = err instanceof SmsPermissionError;
       setError({
-        message: err instanceof Error ? err.message : 'Something went wrong while reading SMS.',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Something went wrong while reading SMS.',
         permissionBlocked: isPerm && err.blocked,
         permissionDenied: isPerm,
       });
@@ -45,7 +58,27 @@ export const useTransactions = () => {
     return () => sub.remove();
   }, [error, fetchTransactions]);
 
-  const analysis = useMemo(() => analyzeTransactions(allTransactions), [allTransactions]);
+  const allTransactions = useMemo(
+    () => applyUserData(smsTransactions, userData),
+    [smsTransactions, userData],
+  );
+  /** SMS transactions as the parser read them, before the user's edits. */
+  const originals = useMemo(
+    () => new Map(smsTransactions.map(t => [t.id, t])),
+    [smsTransactions],
+  );
+  const analysis = useMemo(
+    () => analyzeTransactions(allTransactions),
+    [allTransactions],
+  );
 
-  return {allTransactions, analysis, refreshing, loading, error, fetchTransactions};
+  return {
+    allTransactions,
+    originals,
+    analysis,
+    refreshing,
+    loading,
+    error,
+    fetchTransactions,
+  };
 };

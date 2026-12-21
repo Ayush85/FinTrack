@@ -1,0 +1,113 @@
+import {Transaction} from '../types';
+
+/**
+ * Adds a readable merchant name and the account (bank or wallet) to an SMS transaction.
+ * Pure text rules, kept apart from the parser so the two can change on their own.
+ */
+
+/** Well-known names, matched anywhere in the text, shown as written here. */
+const KNOWN_MERCHANTS: Array<[RegExp, string]> = [
+  [/daraz/i, 'Daraz'],
+  [/foodmandu/i, 'Foodmandu'],
+  [/pathao/i, 'Pathao'],
+  [/\bindrive/i, 'inDrive'],
+  [/netflix/i, 'Netflix'],
+  [/spotify/i, 'Spotify'],
+  [/google/i, 'Google'],
+  [/\bncell\b/i, 'Ncell'],
+  [/\bntc\b|nt prepaid|nepal telecom/i, 'Nepal Telecom'],
+  [/\bnea\b|electricity/i, 'Electricity (NEA)'],
+  [/worldlink/i, 'WorldLink'],
+  [/vianet/i, 'Vianet'],
+  [/bhatbhateni/i, 'Bhatbhateni'],
+  [/salary/i, 'Salary'],
+  [/\batm\b/i, 'ATM'],
+];
+
+const PLATFORM_NAMES: Record<string, string> = {
+  Esewa: 'eSewa',
+  Khalti: 'Khalti',
+  NMB: 'NMB Bank',
+  Nabil: 'Nabil Bank',
+  NT: 'Nepal Telecom',
+};
+
+/** Words that end a merchant name. */
+const STOP =
+  /\s(?:on|via|ref|reference|avl|available|bal|balance|dated|date|for|from|with|is|has|txn|transaction|thank|rs|npr|inr)\b|\sa\/c\b|[.,;:()|]|\s\d/i;
+
+const titleCase = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/\s+/)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+const cleanName = (raw: string): string | null => {
+  const cut = raw
+    .split(STOP)[0]
+    .trim()
+    .replace(/[^A-Za-z0-9 &'-]/g, '')
+    .trim();
+  const words = cut.split(/\s+/).filter(Boolean).slice(0, 3);
+  if (
+    words.length === 0 ||
+    /^(?:your|you|a|an|the|a\/c|ac|account)$/i.test(words[0])
+  ) {
+    return null;
+  }
+  const name = words.join(' ');
+  return name.length >= 2 ? titleCase(name) : null;
+};
+
+const CONTEXT_PATTERNS = [
+  /\b(?:at|@)\s+([A-Za-z][^\n]{1,40})/i,
+  /\b(?:paid|payment|transferred|sent)\s+to\s+([A-Za-z][^\n]{1,40})/i,
+  /\bby\s+([A-Za-z][^\n]{1,40})/i,
+  /\bfrom\s+([A-Za-z][^\n]{1,40})/i,
+];
+
+/** A readable merchant name, or the bank/wallet name when the text names nobody. */
+export const extractMerchant = (
+  body: string,
+  platform: string,
+  address: string,
+): string => {
+  for (const [re, name] of KNOWN_MERCHANTS) {
+    if (re.test(body)) {
+      return name;
+    }
+  }
+  for (const re of CONTEXT_PATTERNS) {
+    const m = body.match(re);
+    const name = m && cleanName(m[1]);
+    if (name && !/^(?:a\/c|ac)\b/i.test(name)) {
+      return name;
+    }
+  }
+  return PLATFORM_NAMES[platform] ?? (address || 'Unknown');
+};
+
+const ACCOUNT_DIGITS =
+  /\b(?:a\/c|ac|acct|account)\s*(?:no\.?\s*)?[:#]?\s*[\dx*]*?(\d{4})\b/i;
+
+/** The bank or wallet, with the last digits of the account when the SMS gives them. */
+export const extractAccount = (
+  body: string,
+  platform: string,
+  address: string,
+): string => {
+  const name = PLATFORM_NAMES[platform] ?? address ?? 'Unknown';
+  const digits = body.match(ACCOUNT_DIGITS);
+  return digits ? `${name} ••${digits[1].slice(-4)}` : name;
+};
+
+export const CASH_ACCOUNT = 'Cash';
+
+export const enrich = (txn: Transaction): Transaction => ({
+  ...txn,
+  merchant:
+    txn.merchant ?? extractMerchant(txn.message, txn.platform, txn.address),
+  account:
+    txn.account ?? extractAccount(txn.message, txn.platform, txn.address),
+});
