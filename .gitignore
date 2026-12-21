@@ -123,3 +123,8 @@ key.properties
 # Local env files
 .env.local
 .env.*.local
+
+# SMS exports and labelled data for the on-device classifier: never commit these
+ml/data/
+*sms-export*.csv
+*labelled*.csv

@@ -23,6 +23,7 @@ import {
   TransactionFormValues,
   TransactionList,
 } from '../components';
+import {DebugSmsExport} from '../components/DebugSmsExport';
 import {useFilters, useTransactions} from '../hooks';
 import {TransactionService} from '../services/transactionService';
 import {
@@ -233,6 +234,7 @@ const FinTrack: React.FC = () => {
         header={
           <>
             <Header />
+            {__DEV__ && <DebugSmsExport />}
             <StatisticsSection
               analysis={analysis}
               onFilterChange={home.setDateFilter}
