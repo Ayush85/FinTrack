@@ -1,9 +1,8 @@
 name: Android
 
 on:
-  pull_request:
+  # Every push to any branch in this repo, so pull requests from it are checked too.
   push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
