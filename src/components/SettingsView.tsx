@@ -6,9 +6,13 @@ import {authenticate, isAppLockAvailable} from '../services/appLock';
 import {Chip} from './ui/Chip';
 import {Button} from './ui/Button';
 
+export type ExportPeriod = 'This month' | 'Last 3 months' | 'All';
+const PERIODS: ExportPeriod[] = ['This month', 'Last 3 months', 'All'];
+
 interface SettingsViewProps {
   hiddenCount: number;
   onUnhideAll: () => void;
+  onExport: (kind: 'csv' | 'pdf', period: ExportPeriod) => Promise<void>;
 }
 
 const THEMES: Array<{mode: ThemeMode; label: string}> = [
@@ -20,11 +24,18 @@ const THEMES: Array<{mode: ThemeMode; label: string}> = [
 export const SettingsView: React.FC<SettingsViewProps> = ({
   hiddenCount,
   onUnhideAll,
+  onExport,
 }) => {
   const styles = useThemedStyles(makeStyles);
   const colors = useTheme();
   const {settings, update} = useSettings();
   const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
+  const [period, setPeriod] = useState<ExportPeriod>('This month');
+  const [exportError, setExportError] = useState(false);
+  const runExport = (kind: 'csv' | 'pdf') => {
+    setExportError(false);
+    onExport(kind, period).catch(() => setExportError(true));
+  };
 
   useEffect(() => {
     isAppLockAvailable().then(setLockAvailable);
@@ -74,6 +85,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         />
       </View>
 
+      <Text style={styles.label}>Export</Text>
+      <View style={styles.wrap}>
+        {PERIODS.map(p => (
+          <Chip
+            key={p}
+            label={p}
+            selected={p === period}
+            onPress={() => setPeriod(p)}
+          />
+        ))}
+      </View>
+      <View style={styles.exportRow}>
+        <View style={styles.flex}>
+          <Button label="CSV" kind="plain" onPress={() => runExport('csv')} />
+        </View>
+        <View style={styles.gap} />
+        <View style={styles.flex}>
+          <Button label="PDF" kind="plain" onPress={() => runExport('pdf')} />
+        </View>
+      </View>
+      {exportError ? (
+        <Text style={styles.help}>Couldn't make the file. Try again.</Text>
+      ) : null}
+
       {hiddenCount > 0 ? (
         <>
           <Text style={styles.label}>Hidden transactions</Text>
@@ -102,4 +137,6 @@ const makeStyles = (c: Palette) =>
     wrap: {flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4},
     switchRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
     flex: {flex: 1, paddingRight: 12},
+    exportRow: {flexDirection: 'row'},
+    gap: {width: 0},
   });

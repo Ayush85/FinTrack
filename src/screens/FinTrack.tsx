@@ -10,7 +10,9 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {
   FilterTabs,
   GradientBackground,
+  ExportPeriod,
   Header,
+  InsightsCharts,
   InsightsView,
   SearchBar,
   SettingsView,
@@ -36,10 +38,28 @@ import {
 import {useUserData} from '../state/userData';
 import {accountSummaries, budgetProgress} from '../services/insights';
 import {enrich} from '../services/enrich';
+import {
+  categoryShares,
+  detectRecurring,
+  monthlyTrend,
+} from '../services/analytics';
+import {exportCsv, exportPdf} from '../services/exporter';
 import {Chip} from '../components/ui/Chip';
 import {useThemedStyles} from '../state/settings';
 import {Palette} from '../theme';
 import {Transaction} from '../types';
+
+const inExportPeriod = (
+  t: Transaction,
+  period: ExportPeriod,
+  now = new Date(),
+) => {
+  if (period === 'All') {
+    return true;
+  }
+  const back = period === 'This month' ? 0 : 2;
+  return t.date >= new Date(now.getFullYear(), now.getMonth() - back, 1);
+};
 
 /** Null when closed, 'new' when adding, or the transaction being edited. */
 type FormState = null | 'new' | Transaction;
@@ -80,6 +100,15 @@ const FinTrack: React.FC = () => {
       [...new Set(allTransactions.map(t => t.account ?? ''))]
         .filter(Boolean)
         .sort(),
+    [allTransactions],
+  );
+  const trend = useMemo(() => monthlyTrend(allTransactions), [allTransactions]);
+  const shares = useMemo(
+    () => categoryShares(allTransactions),
+    [allTransactions],
+  );
+  const recurring = useMemo(
+    () => detectRecurring(allTransactions),
     [allTransactions],
   );
   const alerts: Tab[] = budgets.some(b => b.status !== 'ok')
@@ -159,14 +188,23 @@ const FinTrack: React.FC = () => {
       <InsightsView
         budgets={budgets}
         accounts={accounts}
-        onSetBudget={(key, limit) => change(d => setBudget(d, key, limit))}
-      />
+        onSetBudget={(key, limit) => change(d => setBudget(d, key, limit))}>
+        <InsightsCharts trend={trend} shares={shares} recurring={recurring} />
+      </InsightsView>
     );
   } else if (tab === 'Settings') {
     body = (
       <SettingsView
         hiddenCount={hiddenCount(data)}
         onUnhideAll={() => change(unhideAll)}
+        onExport={async (kind, period) => {
+          const rows = allTransactions.filter(t => inExportPeriod(t, period));
+          if (kind === 'csv') {
+            await exportCsv(rows);
+          } else {
+            await exportPdf(rows, period.toLowerCase());
+          }
+        }}
       />
     );
   } else if (loading) {

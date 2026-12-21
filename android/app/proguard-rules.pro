@@ -13,6 +13,7 @@
 -keep class com.infoharness.fintrack.SMSModule { *; }
 -keep class com.infoharness.fintrack.SMSPackage { *; }
 -keep class com.infoharness.fintrack.AppLockModule { *; }
+-keep class com.infoharness.fintrack.ExportModule { *; }
 -keepclassmembers class * extends com.facebook.react.bridge.BaseJavaModule {
     @com.facebook.react.bridge.ReactMethod *;
 }

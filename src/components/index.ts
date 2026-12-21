@@ -13,3 +13,5 @@ export type {Tab} from './TabBar';
 export {LockScreen} from './LockScreen';
 export {TransactionList} from './TransactionList';
 export {InsightsView} from './InsightsView';
+export {InsightsCharts} from './InsightsCharts';
+export type {ExportPeriod} from './SettingsView';
