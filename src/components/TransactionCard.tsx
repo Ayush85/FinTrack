@@ -1,21 +1,21 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Transaction } from '../types';
-import { formatDate, formatCurrency } from '../utils';
+import { formatDate, formatCurrency, isOutflow } from '../utils';
 import { COLORS } from '../constants';
 
 interface TransactionCardProps {
     transaction: Transaction;
 }
 
-export const TransactionCard: React.FC<TransactionCardProps> = ({ transaction }) => (
+export const TransactionCard = React.memo<TransactionCardProps>(({ transaction }) => (
     <View style={styles.transactionCard}>
         <View style={styles.rowBetween}>
             <Text
                 style={[
                     styles.amount,
                     {
-                        color: transaction.type === 'Debit'
+                        color: isOutflow(transaction)
                             ? COLORS.TRANSACTION.DEBIT
                             : COLORS.TRANSACTION.CREDIT,
                     },
@@ -27,11 +27,13 @@ export const TransactionCard: React.FC<TransactionCardProps> = ({ transaction })
         </View>
         <Text style={styles.category}>{transaction.category}</Text>
         <View style={styles.rowBetween}>
-            <Text style={styles.address}>{transaction.address}</Text>
+            <Text style={styles.address}>
+                {transaction.platform ? `${transaction.platform} · ` : ''}{transaction.address}
+            </Text>
             <Text style={styles.date}>{formatDate(transaction.date)}</Text>
         </View>
     </View>
-);
+));
 
 const styles = StyleSheet.create({
     transactionCard: {

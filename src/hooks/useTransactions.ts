@@ -1,55 +1,51 @@
-import {useState, useEffect, useCallback} from 'react';
-import {Transaction, ExpenseAnalysis} from '../types';
-import {TransactionService} from '../services/transactionService';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {AppState} from 'react-native';
+import {Transaction} from '../types';
+import {SmsPermissionError, TransactionService} from '../services/transactionService';
 import {analyzeTransactions} from '../utils';
+
+export type LoadError = {message: string; permissionBlocked: boolean; permissionDenied: boolean};
 
 export const useTransactions = () => {
   const [allTransactions, setAllTransactions] = useState<Transaction[]>([]);
-  const [analysis, setAnalysis] = useState<ExpenseAnalysis>({
-    today: {spent: 0, credited: 0},
-    week: {spent: 0, credited: 0},
-    month: {spent: 0, credited: 0},
-  });
   const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<LoadError | null>(null);
 
   const fetchTransactions = useCallback(async () => {
+    setRefreshing(true);
     try {
-      setRefreshing(true);
-      setError(null);
       const transactions = await TransactionService.getTransactions();
       setAllTransactions(transactions);
-      setAnalysis(analyzeTransactions(transactions));
+      setError(null);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Unknown error occurred';
-      setError(errorMessage);
-      console.error('Error fetching transactions:', err);
+      const isPerm = err instanceof SmsPermissionError;
+      setError({
+        message: err instanceof Error ? err.message : 'Something went wrong while reading SMS.',
+        permissionBlocked: isPerm && err.blocked,
+        permissionDenied: isPerm,
+      });
     } finally {
       setRefreshing(false);
+      setLoading(false);
     }
   }, []);
 
-  const initializeTransactions = useCallback(async () => {
-    try {
-      setLoading(true);
-      await fetchTransactions();
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    fetchTransactions();
   }, [fetchTransactions]);
 
+  // Reload when the user comes back from Settings after allowing SMS access.
   useEffect(() => {
-    initializeTransactions();
-  }, [initializeTransactions]);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && error?.permissionBlocked) {
+        fetchTransactions();
+      }
+    });
+    return () => sub.remove();
+  }, [error, fetchTransactions]);
 
-  return {
-    allTransactions,
-    analysis,
-    refreshing,
-    loading,
-    error,
-    fetchTransactions,
-  };
+  const analysis = useMemo(() => analyzeTransactions(allTransactions), [allTransactions]);
+
+  return {allTransactions, analysis, refreshing, loading, error, fetchTransactions};
 };
