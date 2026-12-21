@@ -1,5 +1,10 @@
-# Example local gradle properties for storing keystore passwords (DO NOT COMMIT)
-# Copy the contents to %USERPROFILE%/.gradle/gradle.properties (Windows) or ~/.gradle/gradle.properties (macOS/Linux)
+# Release signing values. Copy these lines to your USER Gradle properties file,
+# NOT to android/gradle.properties (which is committed to git):
+#   macOS/Linux: ~/.gradle/gradle.properties
+#   Windows:     %USERPROFILE%\.gradle\gradle.properties
+# Each value can also be given as an environment variable of the same name (CI).
 
+# MYAPP_UPLOAD_STORE_FILE=/absolute/path/outside/the/repo/fintrack-upload.jks
+# MYAPP_UPLOAD_KEY_ALIAS=fintrack_upload
 # MYAPP_UPLOAD_STORE_PASSWORD=your_store_password_here
 # MYAPP_UPLOAD_KEY_PASSWORD=your_key_password_here
