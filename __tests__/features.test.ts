@@ -71,3 +71,23 @@ describe('theme', () => {
     expect(resolvePalette('light', 'dark')).toBe(LIGHT);
   });
 });
+
+describe('widget', () => {
+  it('sends today and this month, hidden when app lock is on', () => {
+    const {NativeModules} = require('react-native');
+    const {updateWidget} = require('../src/services/widget');
+    NativeModules.WidgetModule = {update: jest.fn()};
+    const analysis = {
+      today: {spent: 120, credited: 0},
+      week: {spent: 300, credited: 0},
+      month: {spent: 900, credited: 50},
+    };
+    updateWidget(analysis, true, new Date(2026, 0, 5));
+    expect(NativeModules.WidgetModule.update).toHaveBeenCalledWith(
+      '2026-01-05',
+      120,
+      900,
+      true,
+    );
+  });
+});

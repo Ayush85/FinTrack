@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -44,8 +44,9 @@ import {
   monthlyTrend,
 } from '../services/analytics';
 import {exportCsv, exportPdf} from '../services/exporter';
+import {updateWidget} from '../services/widget';
 import {Chip} from '../components/ui/Chip';
-import {useThemedStyles} from '../state/settings';
+import {useSettings, useThemedStyles} from '../state/settings';
 import {Palette} from '../theme';
 import {Transaction} from '../types';
 
@@ -102,6 +103,12 @@ const FinTrack: React.FC = () => {
         .sort(),
     [allTransactions],
   );
+  const {settings} = useSettings();
+  useEffect(() => {
+    if (!loading) {
+      updateWidget(analysis, settings.appLock);
+    }
+  }, [analysis, loading, settings.appLock]);
   const trend = useMemo(() => monthlyTrend(allTransactions), [allTransactions]);
   const shares = useMemo(
     () => categoryShares(allTransactions),
