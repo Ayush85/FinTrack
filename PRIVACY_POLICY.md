@@ -33,6 +33,8 @@ FinTrack does not share any personal or financial data with third-party services
 
 ## 5. Permissions
 - **READ_SMS**: Required to analyze transaction alerts.
+- **USE_BIOMETRIC**: Used only if you turn on App lock. Your phone checks your fingerprint, face or PIN; FinTrack never sees or stores them.
+- Entries you add, edits and settings are stored only on your phone.
 - FinTrack does not request the INTERNET permission, so it cannot send any data off your device. App updates are delivered by Google Play.
 
 ## 6. Your Rights

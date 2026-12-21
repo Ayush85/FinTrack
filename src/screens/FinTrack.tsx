@@ -1,27 +1,101 @@
-import React from 'react';
-import {ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useCallback, useState} from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {
+  FilterTabs,
   GradientBackground,
   Header,
+  SearchBar,
+  SettingsView,
   StatisticsSection,
-  TransactionCard,
-  FilterTabs,
+  Tab,
+  TabBar,
+  TransactionForm,
+  TransactionFormValues,
+  TransactionList,
 } from '../components';
-import {useTransactions, useFilters} from '../hooks';
+import {useFilters, useTransactions} from '../hooks';
 import {TransactionService} from '../services/transactionService';
-import {globalStyles} from '../styles';
-import {COLORS} from '../constants';
+import {
+  addManual,
+  deleteManual,
+  editSms,
+  hiddenCount,
+  resetSms,
+  unhideAll,
+  updateManual,
+} from '../services/userData';
+import {useUserData} from '../state/userData';
+import {useThemedStyles} from '../state/settings';
+import {Palette} from '../theme';
 import {Transaction} from '../types';
 
-const keyExtractor = (item: Transaction) => item.id;
-const renderItem = ({item}: {item: Transaction}) => <TransactionCard transaction={item} />;
+/** Null when closed, 'new' when adding, or the transaction being edited. */
+type FormState = null | 'new' | Transaction;
 
+/**
+ * The app shell. Home stays as simple as before; search, adding and settings live in
+ * their own tabs.
+ */
 const FinTrack: React.FC = () => {
-  const {allTransactions, analysis, refreshing, loading, error, fetchTransactions} =
-    useTransactions();
-  const {dateFilter, typeFilter, filteredTransactions, setDateFilter, setTypeFilter} =
-    useFilters({transactions: allTransactions});
+  const styles = useThemedStyles(makeStyles);
+  const {
+    allTransactions,
+    originals,
+    analysis,
+    refreshing,
+    loading,
+    error,
+    fetchTransactions,
+  } = useTransactions();
+  const home = useFilters({transactions: allTransactions});
+  const list = useFilters({transactions: allTransactions});
+  const {data, change} = useUserData();
+  const [tab, setTab] = useState<Tab>('Home');
+  const [form, setForm] = useState<FormState>(null);
+  const editing = form && form !== 'new' ? form : null;
+  const closeForm = () => setForm(null);
+  const openForm = useCallback((txn: Transaction) => setForm(txn), []);
+
+  const save = (v: TransactionFormValues) => {
+    if (!editing) {
+      change(d => addManual(d, {...v, date: v.date.getTime()}));
+    } else if (editing.source === 'manual') {
+      change(d =>
+        updateManual(d, {...v, id: editing.id, date: v.date.getTime()}),
+      );
+    } else {
+      const original = originals.get(editing.id);
+      if (original) {
+        const {type, amount, category} = v;
+        change(d =>
+          editSms(d, original, {
+            type,
+            amount,
+            category,
+            note: v.note || undefined,
+          }),
+        );
+      }
+    }
+    closeForm();
+  };
+
+  const hide = () => {
+    const original = editing && originals.get(editing.id);
+    if (original) {
+      change(d =>
+        editSms(d, original, {...d.edits[original.id], hidden: true}),
+      );
+    }
+    closeForm();
+  };
 
   const emptyState = error ? (
     <View style={styles.message}>
@@ -29,7 +103,11 @@ const FinTrack: React.FC = () => {
       <Pressable
         accessibilityRole="button"
         style={styles.button}
-        onPress={error.permissionBlocked ? TransactionService.openSettings : fetchTransactions}>
+        onPress={
+          error.permissionBlocked
+            ? TransactionService.openSettings
+            : fetchTransactions
+        }>
         <Text style={styles.buttonText}>
           {error.permissionBlocked ? 'Open Settings' : 'Try again'}
         </Text>
@@ -37,74 +115,167 @@ const FinTrack: React.FC = () => {
     </View>
   ) : (
     <View style={styles.message}>
-      <Text style={styles.messageText}>No transactions found for this filter.</Text>
+      <Text style={styles.messageText}>No transactions found.</Text>
     </View>
   );
+  // With manual entries a list is not empty, so show a read error above it.
+  const banner = (count: number) =>
+    error && count > 0 ? (
+      <Text style={[styles.messageText, styles.banner]}>{error.message}</Text>
+    ) : null;
+
+  let body: React.ReactNode;
+  if (tab === 'Settings') {
+    body = (
+      <SettingsView
+        hiddenCount={hiddenCount(data)}
+        onUnhideAll={() => change(unhideAll)}
+      />
+    );
+  } else if (loading) {
+    body = (
+      <ActivityIndicator
+        style={styles.loader}
+        size="large"
+        color={styles.loaderColor.color}
+      />
+    );
+  } else if (tab === 'Home') {
+    body = (
+      <TransactionList
+        data={home.filteredTransactions}
+        refreshing={refreshing}
+        onRefresh={fetchTransactions}
+        onPressItem={openForm}
+        empty={emptyState}
+        header={
+          <>
+            <Header />
+            <StatisticsSection
+              analysis={analysis}
+              onFilterChange={home.setDateFilter}
+              activeFilter={home.dateFilter}
+            />
+            <Text style={styles.title}>Transactions</Text>
+            <FilterTabs
+              activeFilter={home.typeFilter}
+              onFilterChange={home.setTypeFilter}
+            />
+            {banner(home.filteredTransactions.length)}
+          </>
+        }
+      />
+    );
+  } else {
+    body = (
+      <>
+        <TransactionList
+          data={list.filteredTransactions}
+          refreshing={refreshing}
+          onRefresh={fetchTransactions}
+          onPressItem={openForm}
+          empty={emptyState}
+          header={
+            <>
+              <Text style={[styles.title, styles.pageTitle]}>Transactions</Text>
+              <SearchBar
+                search={list.search}
+                onSearch={list.setSearch}
+                range={list.range}
+                onRange={list.setRange}
+              />
+              <FilterTabs
+                activeFilter={list.typeFilter}
+                onFilterChange={list.setTypeFilter}
+              />
+              {banner(list.filteredTransactions.length)}
+            </>
+          }
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add a transaction"
+          style={styles.fab}
+          onPress={() => setForm('new')}>
+          <Text style={styles.fabText}>+</Text>
+        </Pressable>
+      </>
+    );
+  }
 
   return (
     <GradientBackground>
       {/* Edge-to-edge is always on from Android 15; keep content clear of the system bars. */}
-      <SafeAreaView style={globalStyles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
-        {loading ? (
-          <ActivityIndicator style={styles.loader} size="large" color={COLORS.TEXT.WHITE} />
-        ) : (
-          <FlatList
-            data={filteredTransactions}
-            keyExtractor={keyExtractor}
-            renderItem={renderItem}
-            refreshing={refreshing}
-            onRefresh={fetchTransactions}
-            initialNumToRender={15}
-            windowSize={11}
-            ListHeaderComponent={
-              <>
-                <Header />
-                <StatisticsSection
-                  analysis={analysis}
-                  onFilterChange={setDateFilter}
-                  activeFilter={dateFilter}
-                />
-                <Text style={globalStyles.transactionTitle}>Transactions</Text>
-                <FilterTabs activeFilter={typeFilter} onFilterChange={setTypeFilter} />
-              </>
-            }
-            ListEmptyComponent={emptyState}
-            contentContainerStyle={styles.contentContainer}
-          />
-        )}
+      <SafeAreaView
+        style={styles.safeArea}
+        edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.safeArea}>{body}</View>
+        <TabBar active={tab} onChange={setTab} />
       </SafeAreaView>
+      <TransactionForm
+        visible={form !== null}
+        transaction={editing}
+        onClose={closeForm}
+        onSave={save}
+        onHide={hide}
+        onReset={() => {
+          editing && change(d => resetSms(d, editing.id));
+          closeForm();
+        }}
+        onDelete={() => {
+          editing && change(d => deleteManual(d, editing.id));
+          closeForm();
+        }}
+      />
     </GradientBackground>
   );
 };
 
-const styles = StyleSheet.create({
-  contentContainer: {
-    paddingBottom: 24,
-  },
-  loader: {
-    flex: 1,
-  },
-  message: {
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 24,
-  },
-  messageText: {
-    color: COLORS.TEXT.SECONDARY,
-    fontSize: 15,
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  button: {
-    backgroundColor: COLORS.BACKGROUND.ACTIVE_TAB,
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  buttonText: {
-    color: COLORS.TEXT.WHITE,
-    fontWeight: '600',
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    safeArea: {flex: 1},
+    loader: {flex: 1},
+    loaderColor: {color: c.onAccent},
+    title: {
+      fontSize: 20,
+      fontWeight: 'bold',
+      marginLeft: 20,
+      marginTop: 10,
+      marginBottom: 5,
+      color: c.text,
+    },
+    pageTitle: {fontSize: 26, marginTop: 24},
+    message: {alignItems: 'center', paddingHorizontal: 32, paddingVertical: 24},
+    messageText: {
+      color: c.textSecondary,
+      fontSize: 15,
+      textAlign: 'center',
+      marginBottom: 12,
+    },
+    banner: {marginHorizontal: 24},
+    button: {
+      backgroundColor: c.activeTab,
+      borderRadius: 20,
+      paddingHorizontal: 20,
+      paddingVertical: 10,
+    },
+    buttonText: {color: c.onAccent, fontWeight: '600'},
+    fab: {
+      position: 'absolute',
+      right: 20,
+      bottom: 20,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: c.activeTab,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 6,
+      shadowColor: '#000',
+      shadowOpacity: 0.25,
+      shadowRadius: 6,
+    },
+    fabText: {color: c.onAccent, fontSize: 30, lineHeight: 34},
+  });
 
 export default FinTrack;

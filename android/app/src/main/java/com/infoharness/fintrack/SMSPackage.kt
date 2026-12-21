@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class SMSPackage : ReactPackage {
   override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-      listOf(SMSModule(reactContext))
+      listOf(SMSModule(reactContext), AppLockModule(reactContext))
 
   override fun createViewManagers(
       reactContext: ReactApplicationContext

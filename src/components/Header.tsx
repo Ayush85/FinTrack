@@ -1,43 +1,48 @@
 import React from 'react';
 import {View, Text, Image, StyleSheet} from 'react-native';
-import {COLORS} from '../constants';
+import {useThemedStyles} from '../state/settings';
+import {Palette} from '../theme';
 
-export const Header: React.FC = () => (
-  <View style={styles.headerContainer}>
-    <View style={styles.currencyPill}>
-      <Text style={styles.headerText}>NPR</Text>
+export const Header: React.FC = () => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.headerContainer}>
+      <View style={styles.pill}>
+        <Text style={styles.headerText}>NPR</Text>
+      </View>
+      <Image
+        source={require('../assets/logo.png')}
+        style={styles.logo}
+        resizeMode="contain"
+        accessibilityLabel="FinTrack"
+      />
     </View>
-    <Image
-      source={require('../assets/logo.png')}
-      style={styles.logo}
-      resizeMode="contain"
-      accessibilityLabel="FinTrack"
-    />
-  </View>
-);
+  );
+};
 
-const styles = StyleSheet.create({
-  headerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    paddingTop: 24,
-    paddingBottom: 24,
-    paddingHorizontal: 24,
-  },
-  currencyPill: {
-    backgroundColor: COLORS.BACKGROUND.HEADER,
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-  },
-  headerText: {
-    color: COLORS.TEXT.PRIMARY,
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  logo: {
-    width: 52,
-    height: 52,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    headerContainer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-end',
+      paddingTop: 24,
+      paddingBottom: 24,
+      paddingHorizontal: 24,
+    },
+    pill: {
+      backgroundColor: c.pill,
+      borderRadius: 20,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+    },
+    headerText: {
+      color: c.text,
+      fontSize: 18,
+      fontWeight: 'bold',
+    },
+    logo: {
+      width: 52,
+      height: 52,
+    },
+  });

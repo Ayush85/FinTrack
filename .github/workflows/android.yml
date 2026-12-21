@@ -64,11 +64,14 @@ jobs:
       - name: Release AAB (all architectures, what Play gets)
         working-directory: android
         run: ./gradlew bundleRelease --no-daemon
-      - name: Release builds request only READ_SMS
+      - name: Release builds request only READ_SMS (and the app lock's biometric permission)
         run: |
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
           "$AAPT2" dump permissions android/app/build/outputs/apk/release/app-release.apk | tee perms.txt
           grep -q "android.permission.READ_SMS" perms.txt
+          # Anything beyond these must be a deliberate change.
+          EXTRA=$(grep -oE "name='[^']+'" perms.txt | grep -vE "READ_SMS|USE_BIOMETRIC|USE_FINGERPRINT|DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" || true)
+          if [ -n "$EXTRA" ]; then echo "::error::Unexpected permissions: $EXTRA"; exit 1; fi
           if grep -E "android.permission.(INTERNET|RECEIVE_SMS|SEND_SMS)" perms.txt; then
             echo "::error::Release build requests a permission it should not"; exit 1
           fi
