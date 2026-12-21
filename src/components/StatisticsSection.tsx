@@ -1,114 +1,85 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { StatisticsCard } from './StatisticsCard';
-import { ExpenseAnalysis, DateFilter } from '../types';
-import { DATE_FILTERS, COLORS } from '../constants';
+import {View, TouchableOpacity, StyleSheet} from 'react-native';
+import {StatisticsCard} from './StatisticsCard';
+import {ExpenseAnalysis, DateFilter} from '../types';
+import {DATE_FILTERS, COLORS} from '../constants';
+import {formatAmount} from '../utils';
 
 interface StatisticsSectionProps {
-    analysis: ExpenseAnalysis;
-    onFilterChange: (filter: DateFilter) => void;
-    activeFilter: DateFilter;
+  analysis: ExpenseAnalysis;
+  onFilterChange: (filter: DateFilter) => void;
+  activeFilter: DateFilter;
 }
 
+const PERIODS = DATE_FILTERS.filter(f => f !== 'All') as Array<'Today' | 'Week' | 'Month'>;
+const KEY: Record<'Today' | 'Week' | 'Month', keyof ExpenseAnalysis> = {
+  Today: 'today',
+  Week: 'week',
+  Month: 'month',
+};
+
 export const StatisticsSection: React.FC<StatisticsSectionProps> = ({
-    analysis,
-    onFilterChange,
-    activeFilter,
+  analysis,
+  onFilterChange,
+  activeFilter,
 }) => (
-    <View style={styles.statisticsContainer}>
-        {DATE_FILTERS.filter(filter => filter !== 'All').map((period) => (
-            <TouchableOpacity
-                key={period}
-                onPress={() => onFilterChange(period as DateFilter)}
-                style={[
-                    activeFilter === period && styles.activeStatisticsCard,
-                ]}
-            >
-                <StatisticsCard
-                    title={period}
-                    values={[
-                        {
-                            amount: analysis[period.toLowerCase() as keyof ExpenseAnalysis].spent.toFixed(2),
-                            iconName: 'caret-up',
-                            iconColor: 'red',
-                        },
-                        {
-                            amount: analysis[period.toLowerCase() as keyof ExpenseAnalysis].credited.toFixed(2),
-                            iconName: 'caret-down',
-                            iconColor: 'green',
-                        },
-                    ]}
-                    textStyle={getTextStyle(period)}
-                    iconStyle={getIconStyle(period)}
-                />
-            </TouchableOpacity>
-        ))}
-    </View>
+  <View style={styles.statisticsContainer}>
+    {PERIODS.map(period => {
+      const data = analysis[KEY[period]];
+      const active = activeFilter === period;
+      return (
+        <TouchableOpacity
+          key={period}
+          accessibilityRole="button"
+          accessibilityState={{selected: active}}
+          // Tapping the active period again clears the filter.
+          onPress={() => onFilterChange(active ? 'All' : period)}
+          style={active && styles.activeStatisticsCard}>
+          <StatisticsCard
+            title={period}
+            values={[
+              {amount: formatAmount(data.spent), direction: 'out'},
+              {amount: formatAmount(data.credited), direction: 'in'},
+            ]}
+            textStyle={TEXT_STYLE[period]}
+          />
+        </TouchableOpacity>
+      );
+    })}
+  </View>
 );
 
-const getTextStyle = (period: string) => {
-    switch (period) {
-        case 'Today':
-            return styles.valueTextDay;
-        case 'Week':
-            return styles.valueTextWeek;
-        case 'Month':
-            return styles.valueTextMonth;
-        default:
-            return styles.valueTextDay;
-    }
-};
-
-const getIconStyle = (period: string) => {
-    switch (period) {
-        case 'Today':
-            return styles.arrowIconDay;
-        case 'Week':
-            return styles.arrowIconWeek;
-        case 'Month':
-            return styles.arrowIconMonth;
-        default:
-            return styles.arrowIconDay;
-    }
-};
-
 const styles = StyleSheet.create({
-    statisticsContainer: {
-        paddingVertical: 24,
-        marginBottom: 10,
-    },
-    activeStatisticsCard: {
-        borderRadius: 10,
-        backgroundColor: COLORS.BACKGROUND.ACTIVE_FILTER,
-    },
-    valueTextDay: {
-        fontSize: 44,
-        fontWeight: 'bold',
-        color: COLORS.TEXT.PRIMARY,
-        marginRight: 8,
-    },
-    arrowIconDay: {
-        alignSelf: 'flex-end',
-        marginBottom: 10,
-    },
-    valueTextWeek: {
-        fontSize: 36,
-        fontWeight: 'bold',
-        color: COLORS.TEXT.PRIMARY,
-        marginRight: 6,
-    },
-    arrowIconWeek: {
-        alignSelf: 'flex-end',
-        marginBottom: 6,
-    },
-    valueTextMonth: {
-        fontSize: 32,
-        fontWeight: 'bold',
-        color: COLORS.TEXT.PRIMARY,
-        marginRight: 4,
-    },
-    arrowIconMonth: {
-        alignSelf: 'flex-end',
-        marginBottom: 4,
-    },
+  statisticsContainer: {
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  activeStatisticsCard: {
+    borderRadius: 10,
+    backgroundColor: COLORS.BACKGROUND.ACTIVE_FILTER,
+  },
+  valueTextDay: {
+    fontSize: 44,
+    fontWeight: 'bold',
+    color: COLORS.TEXT.PRIMARY,
+    flexShrink: 1,
+  },
+  valueTextWeek: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: COLORS.TEXT.PRIMARY,
+    flexShrink: 1,
+  },
+  valueTextMonth: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: COLORS.TEXT.PRIMARY,
+    flexShrink: 1,
+  },
 });
+
+const TEXT_STYLE = {
+  Today: styles.valueTextDay,
+  Week: styles.valueTextWeek,
+  Month: styles.valueTextMonth,
+};
