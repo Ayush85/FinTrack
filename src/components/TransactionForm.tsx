@@ -14,6 +14,7 @@ import {Sheet} from './ui/Sheet';
 import {Chip} from './ui/Chip';
 import {Button} from './ui/Button';
 import {pickDate} from './ui/pickDate';
+import {CASH_ACCOUNT} from '../services/enrich';
 
 export interface TransactionFormValues {
   type: TransactionType;
@@ -21,6 +22,8 @@ export interface TransactionFormValues {
   category: TransactionCategory;
   note: string;
   date: Date;
+  merchant: string;
+  account: string;
 }
 
 interface TransactionFormProps {
@@ -35,6 +38,8 @@ interface TransactionFormProps {
   onReset: () => void;
   /** Manual only. */
   onDelete: () => void;
+  /** Accounts to choose from for a manual entry. */
+  accounts: string[];
 }
 
 const CATEGORIES = Object.values(TRANSACTION_CATEGORIES);
@@ -48,6 +53,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   onHide,
   onReset,
   onDelete,
+  accounts,
 }) => {
   const styles = useThemedStyles(makeStyles);
   const colors = useTheme();
@@ -57,6 +63,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
   const [category, setCategory] = useState<TransactionCategory>('Payment');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(new Date());
+  const [merchant, setMerchant] = useState('');
+  const [account, setAccount] = useState(CASH_ACCOUNT);
 
   useEffect(() => {
     if (visible) {
@@ -65,6 +73,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
       setCategory(transaction?.category ?? 'Payment');
       setNote(transaction?.note ?? '');
       setDate(transaction?.date ?? new Date());
+      setMerchant(transaction?.merchant ?? '');
+      setAccount(transaction?.account ?? CASH_ACCOUNT);
     }
   }, [visible, transaction]);
 
@@ -133,6 +143,35 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
         </>
       ) : null}
 
+      <Text style={styles.label}>Merchant</Text>
+      <TextInput
+        style={styles.input}
+        value={merchant}
+        onChangeText={setMerchant}
+        placeholder="Optional"
+        placeholderTextColor={colors.textLight}
+        maxLength={60}
+        accessibilityLabel="Merchant"
+      />
+
+      {!isSms ? (
+        <>
+          <Text style={styles.label}>Account</Text>
+          <View style={styles.wrap}>
+            {[CASH_ACCOUNT, ...accounts.filter(a => a !== CASH_ACCOUNT)].map(
+              a => (
+                <Chip
+                  key={a}
+                  label={a}
+                  selected={a === account}
+                  onPress={() => setAccount(a)}
+                />
+              ),
+            )}
+          </View>
+        </>
+      ) : null}
+
       <Text style={styles.label}>Note</Text>
       <TextInput
         style={styles.input}
@@ -149,7 +188,15 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({
         disabled={amount === null}
         onPress={() =>
           amount !== null &&
-          onSave({type, amount, category, note: note.trim(), date})
+          onSave({
+            type,
+            amount,
+            category,
+            note: note.trim(),
+            date,
+            merchant: merchant.trim(),
+            account,
+          })
         }
       />
       {isSms ? (

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Transaction} from '../types';
 import {TransactionCategory, TransactionType} from '../constants';
+import {CASH_ACCOUNT, enrich} from './enrich';
 
 /**
  * What the user adds or changes on the phone: manual entries, edits to SMS transactions,
@@ -18,6 +19,8 @@ export interface TransactionEdit {
   type?: TransactionType;
   amount?: number;
   note?: string;
+  /** The user's name for the merchant. */
+  merchant?: string;
   /** The user said this SMS is not a transaction. */
   hidden?: boolean;
 }
@@ -46,18 +49,24 @@ export interface StoredManual {
   note: string;
   /** Epoch milliseconds. */
   date: number;
+  merchant?: string;
+  /** Defaults to Cash. */
+  account?: string;
 }
 
 export interface UserData {
   manual: StoredManual[];
   edits: Record<string, TransactionEdit>;
   corrections: Correction[];
+  /** Monthly limits by category, or ALL_SPENDING for the total. */
+  budgets: Record<string, number>;
 }
 
 export const EMPTY_USER_DATA: UserData = {
   manual: [],
   edits: {},
   corrections: [],
+  budgets: {},
 };
 
 export const loadUserData = async (): Promise<UserData> => {
@@ -83,6 +92,8 @@ const manualToTransaction = (m: StoredManual): Transaction => ({
   platform: 'Manual',
   date: new Date(m.date),
   source: 'manual',
+  merchant: m.merchant || m.note || 'Cash spend',
+  account: m.account || CASH_ACCOUNT,
 });
 
 /** SMS transactions with the user's edits applied, plus manual entries, newest first. */
@@ -94,16 +105,18 @@ export const applyUserData = (
   for (const txn of sms) {
     const edit = data.edits[txn.id];
     if (!edit) {
-      out.push({...txn, source: 'sms'});
+      out.push(enrich({...txn, source: 'sms'}));
     } else if (!edit.hidden) {
+      const base = enrich(txn);
       out.push({
-        ...txn,
+        ...base,
         source: 'sms',
         edited: true,
         category: edit.category ?? txn.category,
         type: edit.type ?? txn.type,
         amount: edit.amount ?? txn.amount,
         note: edit.note,
+        merchant: edit.merchant || base.merchant,
       });
     }
   }
@@ -211,4 +224,19 @@ export const unhideAll = (data: UserData): UserData => {
     edits,
     corrections: data.corrections.filter(c => !hiddenIds.has(c.id)),
   };
+};
+
+/** Sets a monthly budget. A limit of 0 or less removes it. */
+export const setBudget = (
+  data: UserData,
+  key: string,
+  limit: number,
+): UserData => {
+  const budgets = {...data.budgets};
+  if (limit > 0) {
+    budgets[key] = limit;
+  } else {
+    delete budgets[key];
+  }
+  return {...data, budgets};
 };

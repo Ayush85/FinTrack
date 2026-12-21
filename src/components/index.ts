@@ -12,3 +12,4 @@ export {TabBar} from './TabBar';
 export type {Tab} from './TabBar';
 export {LockScreen} from './LockScreen';
 export {TransactionList} from './TransactionList';
+export {InsightsView} from './InsightsView';

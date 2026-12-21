@@ -15,6 +15,8 @@ export const useFilters = ({transactions}: UseFilterProps) => {
   const [dateFilter, setDateFilter] = useState<DateFilter>('All');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('All');
   const [search, setSearch] = useState('');
+  /** Null shows every account. */
+  const [account, setAccount] = useState<string | null>(null);
   const [range, setRange] = useState<DateRange>({from: null, to: null});
 
   const filteredTransactions = useMemo(
@@ -24,6 +26,9 @@ export const useFilters = ({transactions}: UseFilterProps) => {
           !isDateInFilterRange(txn.date, dateFilter) ||
           !isInDateRange(txn.date, range)
         ) {
+          return false;
+        }
+        if (account && txn.account !== account) {
           return false;
         }
         if (!matchesSearch(txn, search)) {
@@ -37,7 +42,7 @@ export const useFilters = ({transactions}: UseFilterProps) => {
         }
         return true;
       }),
-    [transactions, dateFilter, typeFilter, range, search],
+    [transactions, dateFilter, typeFilter, range, search, account],
   );
 
   return {
@@ -45,10 +50,12 @@ export const useFilters = ({transactions}: UseFilterProps) => {
     typeFilter,
     search,
     range,
+    account,
     filteredTransactions,
     setDateFilter,
     setTypeFilter,
     setSearch,
     setRange,
+    setAccount,
   };
 };

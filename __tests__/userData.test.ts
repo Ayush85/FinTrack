@@ -7,6 +7,7 @@ import {
   editSms,
   hiddenCount,
   resetSms,
+  setBudget,
   unhideAll,
   updateManual,
 } from '../src/services/userData';
@@ -128,5 +129,41 @@ describe('user data', () => {
     expect(d.manual[0].amount).toBe(20);
     d = deleteManual(d, id);
     expect(d.manual).toEqual([]);
+  });
+});
+
+describe('merchant, account and budgets', () => {
+  it('adds merchant and account, and keeps a renamed merchant', () => {
+    const original = sms('a', 4, {
+      message: 'A/c XXXX1234 debited NPR 100.00 at DARAZ.',
+      platform: 'Nabil',
+    });
+    expect(applyUserData([original], EMPTY_USER_DATA)[0]).toMatchObject({
+      merchant: 'Daraz',
+      account: 'Nabil Bank ••1234',
+    });
+    const d = editSms(EMPTY_USER_DATA, original, {merchant: 'Daraz Mall'});
+    expect(applyUserData([original], d)[0].merchant).toBe('Daraz Mall');
+  });
+
+  it('puts manual entries in Cash unless told otherwise', () => {
+    const d = addManual(EMPTY_USER_DATA, {
+      type: 'Debit',
+      amount: 5,
+      category: 'Payment',
+      note: 'Momo',
+      date: 0,
+    });
+    expect(applyUserData([], d)[0]).toMatchObject({
+      account: 'Cash',
+      merchant: 'Momo',
+    });
+  });
+
+  it('sets and removes a budget', () => {
+    let d = setBudget(EMPTY_USER_DATA, 'Payment', 500);
+    expect(d.budgets).toEqual({Payment: 500});
+    d = setBudget(d, 'Payment', 0);
+    expect(d.budgets).toEqual({});
   });
 });

@@ -1,4 +1,4 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -11,6 +11,7 @@ import {
   FilterTabs,
   GradientBackground,
   Header,
+  InsightsView,
   SearchBar,
   SettingsView,
   StatisticsSection,
@@ -28,10 +29,14 @@ import {
   editSms,
   hiddenCount,
   resetSms,
+  setBudget,
   unhideAll,
   updateManual,
 } from '../services/userData';
 import {useUserData} from '../state/userData';
+import {accountSummaries, budgetProgress} from '../services/insights';
+import {enrich} from '../services/enrich';
+import {Chip} from '../components/ui/Chip';
 import {useThemedStyles} from '../state/settings';
 import {Palette} from '../theme';
 import {Transaction} from '../types';
@@ -62,6 +67,24 @@ const FinTrack: React.FC = () => {
   const editing = form && form !== 'new' ? form : null;
   const closeForm = () => setForm(null);
   const openForm = useCallback((txn: Transaction) => setForm(txn), []);
+  const budgets = useMemo(
+    () => budgetProgress(allTransactions, data.budgets),
+    [allTransactions, data.budgets],
+  );
+  const accounts = useMemo(
+    () => accountSummaries(allTransactions),
+    [allTransactions],
+  );
+  const accountNames = useMemo(
+    () =>
+      [...new Set(allTransactions.map(t => t.account ?? ''))]
+        .filter(Boolean)
+        .sort(),
+    [allTransactions],
+  );
+  const alerts: Tab[] = budgets.some(b => b.status !== 'ok')
+    ? ['Insights']
+    : [];
 
   const save = (v: TransactionFormValues) => {
     if (!editing) {
@@ -74,12 +97,18 @@ const FinTrack: React.FC = () => {
       const original = originals.get(editing.id);
       if (original) {
         const {type, amount, category} = v;
+        // Keep the merchant only when the user changed it from the automatic one.
+        const merchant =
+          v.merchant && v.merchant !== enrich(original).merchant
+            ? v.merchant
+            : undefined;
         change(d =>
           editSms(d, original, {
             type,
             amount,
             category,
             note: v.note || undefined,
+            merchant,
           }),
         );
       }
@@ -125,7 +154,15 @@ const FinTrack: React.FC = () => {
     ) : null;
 
   let body: React.ReactNode;
-  if (tab === 'Settings') {
+  if (tab === 'Insights') {
+    body = (
+      <InsightsView
+        budgets={budgets}
+        accounts={accounts}
+        onSetBudget={(key, limit) => change(d => setBudget(d, key, limit))}
+      />
+    );
+  } else if (tab === 'Settings') {
     body = (
       <SettingsView
         hiddenCount={hiddenCount(data)}
@@ -188,6 +225,25 @@ const FinTrack: React.FC = () => {
                 activeFilter={list.typeFilter}
                 onFilterChange={list.setTypeFilter}
               />
+              {accountNames.length > 1 ? (
+                <View style={styles.accounts}>
+                  <Chip
+                    label="All accounts"
+                    selected={list.account === null}
+                    onPress={() => list.setAccount(null)}
+                  />
+                  {accountNames.map(a => (
+                    <Chip
+                      key={a}
+                      label={a}
+                      selected={list.account === a}
+                      onPress={() =>
+                        list.setAccount(list.account === a ? null : a)
+                      }
+                    />
+                  ))}
+                </View>
+              ) : null}
               {banner(list.filteredTransactions.length)}
             </>
           }
@@ -210,12 +266,13 @@ const FinTrack: React.FC = () => {
         style={styles.safeArea}
         edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.safeArea}>{body}</View>
-        <TabBar active={tab} onChange={setTab} />
+        <TabBar active={tab} onChange={setTab} alerts={alerts} />
       </SafeAreaView>
       <TransactionForm
         visible={form !== null}
         transaction={editing}
         onClose={closeForm}
+        accounts={accountNames}
         onSave={save}
         onHide={hide}
         onReset={() => {
@@ -253,6 +310,7 @@ const makeStyles = (c: Palette) =>
       marginBottom: 12,
     },
     banner: {marginHorizontal: 24},
+    accounts: {flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: 12},
     button: {
       backgroundColor: c.activeTab,
       borderRadius: 20,

@@ -16,15 +16,13 @@ beforeAll(() => {
   // FinTrack reads SMS, so it only works on Android.
   Object.defineProperty(Platform, 'OS', {get: () => 'android'});
   NativeModules.SMSModule = {
-    getMessages: jest
-      .fn()
-      .mockResolvedValue([
-        {
-          address: 'NABIL',
-          body: 'A/c debited NPR 120.00 for purchase',
-          date: Date.now(),
-        },
-      ]),
+    getMessages: jest.fn().mockResolvedValue([
+      {
+        address: 'NABIL',
+        body: 'A/c debited NPR 120.00 for purchase',
+        date: Date.now(),
+      },
+    ]),
   };
   jest.spyOn(PermissionsAndroid, 'check').mockResolvedValue(true);
 });

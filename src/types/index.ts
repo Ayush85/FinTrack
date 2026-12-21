@@ -14,6 +14,10 @@ export interface Transaction {
   source?: 'sms' | 'manual';
   /** The user's own note. */
   note?: string;
+  /** Readable merchant or counterparty, e.g. "Daraz". */
+  merchant?: string;
+  /** Bank or wallet account, e.g. "Nabil Bank ••1234", or "Cash". */
+  account?: string;
   /** True when the user changed an SMS transaction. */
   edited?: boolean;
 }

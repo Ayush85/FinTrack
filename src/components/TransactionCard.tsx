@@ -45,9 +45,10 @@ export const TransactionCard = React.memo<TransactionCardProps>(
           </Text>
         ) : null}
         <View style={styles.rowBetween}>
-          <Text style={styles.address}>
-            {transaction.platform ? `${transaction.platform} · ` : ''}
-            {transaction.address}
+          <Text style={styles.address} numberOfLines={1}>
+            {[transaction.merchant, transaction.account]
+              .filter(Boolean)
+              .join(' · ') || transaction.address}
           </Text>
           <Text style={styles.date}>{formatDate(transaction.date)}</Text>
         </View>
