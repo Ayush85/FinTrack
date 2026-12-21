@@ -28,8 +28,9 @@ FinTrack is a React Native application designed to help users track their expens
 | Oldest that runs the app | Android 7.0 | 24 (`minSdkVersion`) |
 | Built and targeted for | Android 17 | 37 (`compileSdk` / `targetSdk`) |
 
-On Android 17 and later, Android hides ordinary SMS from apps that target API 37 for about
-3 hours after they arrive, so the newest transactions appear in FinTrack after that delay.
+On Android 17 and later, Android hides SMS that contain a one-time password (OTP) from apps
+that target API 37 for about 3 hours. FinTrack skips OTP messages anyway, so ordinary
+transaction alerts appear as soon as they arrive.
 
 ### Installation
 

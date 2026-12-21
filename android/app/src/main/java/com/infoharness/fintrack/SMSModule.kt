@@ -17,8 +17,9 @@ import com.facebook.react.bridge.ReactMethod
  * Messages from personal phone numbers are skipped here, so they never reach JavaScript.
  * Banks, wallets and telecoms send from alphanumeric sender IDs or short codes.
  *
- * Note: on Android 17 (API 37) and later, apps that target API 37 cannot see ordinary SMS
- * for about 3 hours after they arrive, so the newest transactions show up late.
+ * Note: on Android 17 (API 37) and later, apps that target API 37 cannot see SMS that contain
+ * a one-time password until about 3 hours after they arrive. FinTrack skips OTP messages, so
+ * this does not affect transaction alerts.
  */
 class SMSModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 

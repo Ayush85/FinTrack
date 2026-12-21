@@ -34,8 +34,6 @@ Private by design
 
 Good to know
 • FinTrack needs SMS access to work. It asks for it once, after explaining why.
-• On Android 17 and later, Android holds back new SMS from apps for about 3 hours, so your
-  latest transactions show up after that.
 • Parsing is automatic and can miss or mislabel a message. Keep your bank statements for
   official records.
 
