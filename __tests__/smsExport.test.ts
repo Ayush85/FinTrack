@@ -1,0 +1,71 @@
+import {buildExportRows, scrubBody, toCsv} from '../src/services/smsExport';
+import {SMSMessage} from '../src/types';
+
+const at = (body: string, address = 'NABIL_ALERT', date = Date.UTC(2026, 11, 20)): SMSMessage => ({
+  body,
+  address,
+  date,
+});
+
+describe('scrubBody', () => {
+  it('masks account, phone and reference numbers but keeps amounts', () => {
+    expect(
+      scrubBody('A/c XXXX1234 debited by NPR 1,250.00 Ref: TX9A8B7C6D. Call 9801234567'),
+    ).toBe('A/c XXXX#### debited by NPR 1,250.00 Ref: <REF>. Call <NUM>');
+  });
+
+  it('masks names after a greeting and after from/to', () => {
+    expect(scrubBody('Dear Ram Bahadur, Rs 500 received from Sita Sharma via Khalti')).toBe(
+      'Dear <NAME>, Rs 500 received from <NAME> via Khalti',
+    );
+    expect(scrubBody('Dear Customer your A/c XXXX1234 is credited')).toBe(
+      'Dear <NAME> your A/c XXXX#### is credited',
+    );
+  });
+
+  it('masks emails and spaced numbers', () => {
+    expect(scrubBody('Mail ram.k@example.com or call 980-123-4567')).toBe(
+      'Mail <EMAIL> or call <NUM>',
+    );
+  });
+});
+
+describe('buildExportRows', () => {
+  it('drops personal senders and OTPs and pre-fills rule results', () => {
+    const rows = buildExportRows([
+      at('Your A/c XXXX1234 has been debited by NPR 1,250.00'),
+      at('Hi, are we meeting today?', '+9779801234567'),
+      at('Your OTP is 123456', 'ESEWA'),
+      at('Get 20% off on Dashain shopping!', 'DARAZ'),
+    ]);
+    expect(rows).toHaveLength(2);
+    const debit = rows.find(r => r.body.includes('debited'));
+    expect(debit).toMatchObject({ruleCategory: 'Withdrawal', ruleType: 'Debit', ruleAmount: '1250'});
+    expect(debit?.date).toBe('2026-12-20');
+    expect(rows.find(r => r.sender === 'DARAZ')?.ruleCategory).toBe('Not a transaction');
+  });
+
+  it('keeps the newest rows up to the limit', () => {
+    const rows = buildExportRows(
+      [at('Rs 1.00 credited', 'BANK', 1), at('Rs 2.00 credited', 'BANK', 2)],
+      1,
+    );
+    expect(rows.map(r => r.body)).toEqual(['Rs 2.00 credited']);
+  });
+});
+
+describe('toCsv', () => {
+  it('quotes cells with commas and quotes', () => {
+    const csv = toCsv([
+      {
+        sender: 'BANK',
+        date: '2026-12-20',
+        body: 'NPR 1,250.00 "paid"',
+        ruleCategory: 'Payment',
+        ruleType: 'Debit',
+        ruleAmount: '1250',
+      },
+    ]);
+    expect(csv.split('\n')[1]).toBe('BANK,2026-12-20,"NPR 1,250.00 ""paid""",Payment,Debit,1250,,,');
+  });
+});
