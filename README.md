@@ -16,9 +16,20 @@ FinTrack is a React Native application designed to help users track their expens
 
 ### Prerequisites
 
-- **Node.js** (>= 18)
-- **Android Studio** & **SDK** (for Android)
-- **Ruby** & **CocoaPods** (for iOS)
+- **Node.js** 22.11 or newer
+- **JDK** 17 or newer
+- **Android Studio** with **Android SDK Platform 37** (Android 17) and Build Tools 37.0.0
+- iOS is not supported: iOS does not let apps read SMS.
+
+### Supported Android versions
+
+| | Android | API level |
+|---|---|---|
+| Oldest that runs the app | Android 7.0 | 24 (`minSdkVersion`) |
+| Built and targeted for | Android 17 | 37 (`compileSdk` / `targetSdk`) |
+
+On Android 17 and later, Android hides ordinary SMS from apps that target API 37 for about
+3 hours after they arrive, so the newest transactions appear in FinTrack after that delay.
 
 ### Installation
 
@@ -33,10 +44,6 @@ FinTrack is a React Native application designed to help users track their expens
    npm install
    ```
 
-3. (iOS only) Install pods:
-   ```sh
-   cd ios && pod install && cd ..
-   ```
 
 ---
 
@@ -52,9 +59,9 @@ FinTrack is a React Native application designed to help users track their expens
    npm run android
    ```
 
-3. **Run on iOS**:
+3. **Checks**:
    ```sh
-   npm run ios
+   npm run lint && npm run typecheck && npm test
    ```
 
 ---
@@ -65,12 +72,12 @@ The project follows a modular React Native structure:
 
 - **`src/components/`**: UI components (Header, StatisticsCard, TransactionCard, etc.).
 - **`src/hooks/`**: Custom React hooks (`useTransactions`, `useFilters`) for state management.
-- **`src/services/`**: Core logic for native interactions (`transactionService.ts`).
+- **`src/services/`**: SMS permission and reading (`transactionService.ts`) and pure SMS parsing (`smsParser.ts`).
 - **`src/screens/`**: Main application screens (`FinTrack.tsx`).
 - **`src/utils/`**: Helper functions for formatting and data analysis.
 - **`src/types/`**: TypeScript interfaces and types.
 - **`src/constants/`**: Application constants, themes, and filter options.
-- **`android/app/src/main/java/com/fintrack/SMSModule.kt`**: Native Android module for reading SMS.
+- **`android/app/src/main/java/com/infoharness/fintrack/SMSModule.kt`**: Native Android module for reading SMS.
 
 ---
 
@@ -80,8 +87,9 @@ The project follows a modular React Native structure:
 The `SMSModule.kt` bridge allows the application to query the Android Telephony provider for SMS messages directly from JavaScript.
 
 ### 2. Transaction Parsing
-Located in `src/services/transactionService.ts`, the app uses regex patterns to identify:
-- **Currency**: Extracts amounts starting with `NPR` or `Rs.`.
+Located in `src/services/smsParser.ts`, the app uses regex patterns to identify:
+- **Currency**: Extracts amounts after `NPR`, `Rs`, `INR` or `रु`, skipping balance figures.
+- **Privacy**: Skips messages from personal phone numbers and OTP messages.
 - **Types**: Identifies 'Debit', 'Credit', and 'Recharge'.
 - **Categories**: Detects specific keywords for Wallet Loads and Mobile Recharges.
 
@@ -98,10 +106,16 @@ export const analyzeTransactions = (transactions: Transaction[]) => {
 ## Permissions
 
 ### Android
-The app requires `READ_SMS` permission. This is handled at runtime via `TransactionService.requestSMSPermission()`. Ensure the following is in your `AndroidManifest.xml`:
+The app requires `READ_SMS` permission. This is handled at runtime via `TransactionService.ensureSMSPermission()`, which shows an explanation first and offers to open Settings if access was turned off. Release builds request no other permission (not even `INTERNET`):
 ```xml
 <uses-permission android:name="android.permission.READ_SMS" />
 ```
+
+---
+
+## Release signing
+
+See [android/README_SIGNING.md](android/README_SIGNING.md). Never commit a keystore or passwords.
 
 ---
 
