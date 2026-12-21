@@ -38,13 +38,11 @@ FinTrack does not share any personal or financial data with third-party services
 ## 6. Your Rights
 You can revoke SMS permissions at any time through your device settings. However, doing so will prevent the app from tracking new transactions.
 
-If you revoke permission or uninstall the app, extracted transaction data stored in the app will be removed from the device. If you would like us to delete any server-side data (if you have explicitly opted into any backup feature), contact us at the address below.
+If you uninstall the app or clear its data, everything FinTrack keeps on your device is removed. FinTrack has no servers and no backup feature, so there is no data held anywhere else to delete.
 
 ## 7. Changes to This Policy
 We may update our Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page.
 
 ## 8. Contact Us
 If you have any questions about this Privacy Policy, please contact us at:
-[Your Contact Email/Website]
-
-If you have privacy concerns about SMS parsing or wish to request data deletion, contact: [Your Contact Email]
+[CONTACT EMAIL]

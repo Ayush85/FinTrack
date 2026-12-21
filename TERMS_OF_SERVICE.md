@@ -1,6 +1,6 @@
 # Terms of Service for FinTrack
 
-**Effective Date: October 26, 2023**
+**Effective Date: December 21, 2026**
 
 By downloading or using the FinTrack app, these terms will automatically apply to you. You should make sure that you read them carefully before using the app.
 
@@ -39,4 +39,4 @@ We may terminate your access to the app if you violate these terms.
 These terms are governed by the laws of Nepal.
 
 ## 9. Contact
-For any questions regarding these terms, please contact us at [Your Contact Email].
+For any questions regarding these terms, please contact us at [CONTACT EMAIL].

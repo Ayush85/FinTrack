@@ -16,7 +16,8 @@ FinTrack is a dedicated personal finance manager whose **core purpose** is to au
 
 ## 3.1 Data Minimization & On-device Processing
 - Only transaction-related fields are extracted (amount, currency, date/time, issuer/merchant text).
-- All parsing and extraction happen locally on the user's device. No SMS content or extracted transaction data is transmitted to our servers unless the user explicitly opts into an opt-in backup or sharing feature (not enabled by default).
+- All parsing and extraction happen locally on the user's device. The app does not request the INTERNET permission, so no SMS content or transaction data can leave the device.
+- Messages from personal phone numbers and one-time passwords are skipped before parsing.
 
 <!-- Logging and diagnostics details removed per request -->
 
@@ -31,7 +32,7 @@ FinTrack is a dedicated personal finance manager whose **core purpose** is to au
 - If publishing to Google Play, include this declaration in the Play Console and provide clear in-app disclosure. Be prepared to submit a justification and a demo video if Play asks for review.
 
 ## 3.5 Contact
-For questions about SMS usage or to request deletion of any server-side data (if applicable), contact: [Your Contact Email]
+For questions about SMS usage, contact: [CONTACT EMAIL]
 
 ## 4. User Experience
 1. Upon first launch, the user is presented with a clear explanation of why SMS access is needed.
