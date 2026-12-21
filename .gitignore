@@ -66,14 +66,19 @@ android/build/
 
 # Local configuration
 android/local.properties
-android/gradle.properties
 local.properties
+# android/gradle.properties IS committed (build flags). Never put secrets in it.
 
 # Keystores and signing
 *.jks
 *.keystore
 key.properties
 android/app/release-key.jks
+/release-key.jks
+*.p12
+*.pem
+*.pepk
+upload_certificate*
 
 # Native debug symbols (Play Console)
 android/app/build/outputs/native-debug-symbols/
@@ -89,10 +94,6 @@ android/app/build/outputs/native-debug-symbols/
 .env.local
 .env.*.local
 
-# Generated icons and assets (if generated locally)
-android/app/src/main/res/mipmap-*/ic_launcher*.png
-android/app/src/main/res/drawable/ic_launcher_foreground.xml
-android/app/src/main/res/drawable/ic_launcher_background.xml
 
 # Archive artifacts
 *.aab

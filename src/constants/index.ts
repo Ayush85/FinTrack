@@ -8,10 +8,13 @@ export const TRANSACTION_CATEGORIES = {
   MOBILE_RECHARGE: 'Mobile Recharge',
   DEPOSIT: 'Deposit',
   WITHDRAWAL: 'Withdrawal',
+  FUND_TRANSFER: 'Fund Transfer',
+  PAYMENT: 'Payment',
   OTHER: 'Other',
 } as const;
 
-export type TransactionCategory = typeof TRANSACTION_CATEGORIES[keyof typeof TRANSACTION_CATEGORIES];
+export type TransactionCategory =
+  (typeof TRANSACTION_CATEGORIES)[keyof typeof TRANSACTION_CATEGORIES];
 
 export const TRANSACTION_TYPES = {
   CREDIT: 'Credit',
@@ -19,16 +22,13 @@ export const TRANSACTION_TYPES = {
   RECHARGE: 'Recharge',
 } as const;
 
-export const SMS_PERMISSIONS = {
-  READ_SMS: 'android.permission.READ_SMS',
-} as const;
+export type TransactionType =
+  (typeof TRANSACTION_TYPES)[keyof typeof TRANSACTION_TYPES];
 
-export const HEADER_IMAGES = {
-  CURRENCY_ICON:
-    'https://storage.googleapis.com/tagjs-prod.appspot.com/v1/TYAQi62tlU/n2zjfmr2_expires_30_days.png',
-  PROFILE_ICON:
-    'https://storage.googleapis.com/tagjs-prod.appspot.com/v1/TYAQi62tlU/nqppen4i_expires_30_days.png',
-} as const;
+/** How far back to read SMS. Keeps refreshes fast on phones with large inboxes. */
+export const SMS_LOOKBACK_DAYS = 400;
+/** Upper bound on messages read per refresh. */
+export const SMS_READ_LIMIT = 10000;
 
 export const COLORS = {
   GRADIENT: {

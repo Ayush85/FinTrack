@@ -1,12 +1,15 @@
-import { TransactionCategory } from "../constants";
+import {TransactionCategory, TransactionType} from '../constants';
 
 export interface Transaction {
-  type: 'Credit' | 'Debit' | 'Recharge';
+  /** Stable id built from sender, time and text, used as the list key. */
+  id: string;
+  type: TransactionType;
   amount: number;
   category: TransactionCategory;
   message: string;
   address: string;
-  date: Date | null;
+  platform: string;
+  date: Date;
 }
 
 export interface ExpenseAnalysis {
@@ -21,11 +24,11 @@ export type TypeFilter = 'All' | 'Debit' | 'Credit';
 export interface SMSMessage {
   body: string;
   address: string;
-  date?: string;
+  /** Epoch milliseconds. */
+  date?: number | string;
 }
 
 export interface StatisticsCardValue {
-  amount: number | string;
-  iconName: string;
-  iconColor: string;
+  amount: string;
+  direction: 'out' | 'in';
 }

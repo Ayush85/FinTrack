@@ -1,0 +1,129 @@
+name: Android
+
+on:
+  # Every push to any branch in this repo, so pull requests from it are checked too.
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+  build:
+    name: Build debug APK and release AAB
+    runs-on: ubuntu-latest
+    env:
+      # A throwaway key made in this job only, to prove the release build (R8, bundling)
+      # works. It is NOT the Play upload key and its builds must never be uploaded.
+      MYAPP_UPLOAD_KEY_ALIAS: ci
+      MYAPP_UPLOAD_STORE_PASSWORD: ci-throwaway-only
+      MYAPP_UPLOAD_KEY_PASSWORD: ci-throwaway-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Make a throwaway signing key
+        run: |
+          KS="$RUNNER_TEMP/ci-throwaway.jks"
+          keytool -genkeypair -noprompt -keystore "$KS" -alias ci \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI throwaway" \
+            -storepass "$MYAPP_UPLOAD_STORE_PASSWORD" -keypass "$MYAPP_UPLOAD_KEY_PASSWORD"
+          echo "MYAPP_UPLOAD_STORE_FILE=$KS" >> "$GITHUB_ENV"
+      - name: Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Release APK for the emulators (x86_64 only)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Release AAB (all architectures, what Play gets)
+        working-directory: android
+        run: ./gradlew bundleRelease --no-daemon
+      - name: Release builds request only READ_SMS
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          "$AAPT2" dump permissions android/app/build/outputs/apk/release/app-release.apk | tee perms.txt
+          grep -q "android.permission.READ_SMS" perms.txt
+          if grep -E "android.permission.(INTERNET|RECEIVE_SMS|SEND_SMS)" perms.txt; then
+            echo "::error::Release build requests a permission it should not"; exit 1
+          fi
+          "$AAPT2" dump badging android/app/build/outputs/apk/release/app-release.apk | grep -E "^package:|sdkVersion|targetSdkVersion"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+
+  smoke:
+    name: Launch on Android API ${{ matrix.api }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 24 = Android 7.0 (minSdk), 30 = Android 11, 36 = Android 16,
+        # 37.0 = Android 17 (targetSdk; its SDK packages are named android-37.0)
+        api: ['24', '30', '36', '37.0']
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install -r release/app-release.apk
+            adb shell pm grant com.infoharness.fintrack android.permission.READ_SMS
+            adb emu sms send NABIL "Your A/c XXXX1234 has been debited by NPR 1,250.00 for ECOM PUR at DARAZ. Avl Bal NPR 48,320.50"
+            adb emu sms send KHALTI "Khalti wallet load of Rs 2,000.00 successful from NMB Bank."
+            adb emu sms send NMB_ALERT "NPR 35,000.00 has been deposited to your A/c XXXX5678 by SALARY DEC."
+            adb emu sms send 1415 "Your prepaid topup of Rs 500.00 is successful. Thank you for using NT."
+            adb emu sms send +9779801234567 "Hey, dinner at 7? I paid NPR 900.00 already"
+            adb logcat -c
+            adb shell am start -W -n com.infoharness.fintrack/.MainActivity
+            sleep 30
+            adb exec-out screencap -p > screen-api-${{ matrix.api }}.png
+            adb logcat -d > logcat.txt
+            adb shell pidof com.infoharness.fintrack || (tail -200 logcat.txt; exit 1)
+            if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|Exception)" logcat.txt; then tail -200 logcat.txt; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screen-api-${{ matrix.api }}
+          path: screen-api-*.png
+          retention-days: 7
