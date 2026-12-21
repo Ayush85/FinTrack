@@ -94,10 +94,6 @@ android/app/build/outputs/native-debug-symbols/
 .env.local
 .env.*.local
 
-# Generated icons and assets (if generated locally)
-android/app/src/main/res/mipmap-*/ic_launcher*.png
-android/app/src/main/res/drawable/ic_launcher_foreground.xml
-android/app/src/main/res/drawable/ic_launcher_background.xml
 
 # Archive artifacts
 *.aab

@@ -8,3 +8,10 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# FinTrack's SMS reader is called from JavaScript by name, so R8 must keep it.
+-keep class com.infoharness.fintrack.SMSModule { *; }
+-keep class com.infoharness.fintrack.SMSPackage { *; }
+-keepclassmembers class * extends com.facebook.react.bridge.BaseJavaModule {
+    @com.facebook.react.bridge.ReactMethod *;
+}
