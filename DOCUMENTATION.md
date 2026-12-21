@@ -15,13 +15,13 @@ This document provides a comprehensive technical overview of the FinTrack mobile
 ---
 
 ## 2. Technical Stack
-- **Framework**: React Native (0.77.1)
+- **Framework**: React Native (0.89.1, New Architecture)
 - **Language**: TypeScript (Primary), Kotlin (Native Android Bridge)
 - **Styling**: React Native StyleSheet with a central `COLORS` theme.
 - **Libraries**: 
-    - `react-native-linear-gradient`: For modern UI backgrounds.
-    - `react-native-svg`: For crisp icons and logo rendering.
-    - `react-native-vector-icons`: For UI iconography.
+    - `react-native-safe-area-context`: Keeps content clear of the system bars (edge-to-edge).
+    - `@react-native-async-storage/async-storage`: Remembers that the SMS explanation was shown.
+    - Gradients use React Native's built-in `backgroundImage` style; no icon or SVG libraries.
 
 ---
 

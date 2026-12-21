@@ -1,9 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.READ_SMS"/>
-    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
-
+    <!-- The only permission release builds need. SMS never leaves the device, and release
+         builds have no INTERNET permission (debug builds add it for Metro). -->
+    <uses-permission android:name="android.permission.READ_SMS" />
 
   <application
       android:name=".MainApplication"
@@ -11,6 +10,9 @@
       android:roundIcon="@mipmap/ic_launcher"
       android:label="@string/app_name"
       android:allowBackup="false"
+      android:dataExtractionRules="@xml/data_extraction_rules"
+      android:fullBackupContent="false"
+      android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:theme="@style/AppTheme"
       android:supportsRtl="true">
       <activity
