@@ -58,8 +58,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 24 = Android 7.0 (minSdk), 30 = Android 11, 36 = Android 16, 37 = Android 17 (targetSdk)
-        api: [24, 30, 36, 37]
+        # 24 = Android 7.0 (minSdk), 30 = Android 11, 36 = Android 16,
+        # 37.0 = Android 17 (targetSdk; its SDK packages are named android-37.0)
+        api: ['24', '30', '36', '37.0']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
