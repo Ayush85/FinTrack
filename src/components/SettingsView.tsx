@@ -1,13 +1,30 @@
 import React, {useEffect, useState} from 'react';
-import {ScrollView, StyleSheet, Switch, Text, View} from 'react-native';
-import {useSettings, useTheme, useThemedStyles} from '../state/settings';
-import {Palette, ThemeMode} from '../theme';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {useSettings, useThemedStyles} from '../state/settings';
+import {Palette, SPACE, ThemeMode} from '../theme';
 import {authenticate, isAppLockAvailable} from '../services/appLock';
-import {Chip} from './ui/Chip';
+import {DebugSmsExport} from './DebugSmsExport';
 import {Button} from './ui/Button';
+import {Card, CardHeader} from './ui/Card';
+import {Icon} from './ui/Icon';
+import {Row, Tile} from './ui/Row';
+import {Segmented} from './ui/Segmented';
+import {Sheet} from './ui/Sheet';
+import {TopBar} from './ui/TopBar';
+import {Txt} from './ui/Txt';
 
 export type ExportPeriod = 'This month' | 'Last 3 months' | 'All';
-const PERIODS: ExportPeriod[] = ['This month', 'Last 3 months', 'All'];
+const PERIODS: Array<{value: ExportPeriod; label: string}> = [
+  {value: 'This month', label: 'This month'},
+  {value: 'Last 3 months', label: '3 months'},
+  {value: 'All', label: 'All'},
+];
+
+const THEMES: Array<{value: ThemeMode; label: string}> = [
+  {value: 'system', label: 'Phone'},
+  {value: 'light', label: 'Light'},
+  {value: 'dark', label: 'Dark'},
+];
 
 interface SettingsViewProps {
   hiddenCount: number;
@@ -15,11 +32,30 @@ interface SettingsViewProps {
   onExport: (kind: 'csv' | 'pdf', period: ExportPeriod) => Promise<void>;
 }
 
-const THEMES: Array<{mode: ThemeMode; label: string}> = [
-  {mode: 'system', label: 'Phone setting'},
-  {mode: 'light', label: 'Light'},
-  {mode: 'dark', label: 'Dark'},
-];
+const Toggle: React.FC<{
+  value: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+  label: string;
+}> = ({value, disabled, onChange, label}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{checked: value, disabled: !!disabled}}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={() => onChange(!value)}
+      style={[
+        styles.toggle,
+        value && styles.toggleOn,
+        disabled && styles.disabled,
+      ]}>
+      <View style={[styles.knob, value && styles.knobOn]} />
+    </Pressable>
+  );
+};
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   hiddenCount,
@@ -27,14 +63,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExport,
 }) => {
   const styles = useThemedStyles(makeStyles);
-  const colors = useTheme();
   const {settings, update} = useSettings();
   const [lockAvailable, setLockAvailable] = useState<boolean | null>(null);
+  const [panel, setPanel] = useState<'export' | 'hidden' | null>(null);
   const [period, setPeriod] = useState<ExportPeriod>('This month');
   const [exportError, setExportError] = useState(false);
+  const closePanel = () => setPanel(null);
   const runExport = (kind: 'csv' | 'pdf') => {
     setExportError(false);
-    onExport(kind, period).catch(() => setExportError(true));
+    onExport(kind, period)
+      .then(closePanel)
+      .catch(() => setExportError(true));
   };
 
   useEffect(() => {
@@ -53,90 +92,140 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Settings</Text>
-      <Text style={styles.label}>Theme</Text>
-      <View style={styles.wrap}>
-        {THEMES.map(t => (
-          <Chip
-            key={t.mode}
-            label={t.label}
-            selected={settings.theme === t.mode}
-            onPress={() => update({theme: t.mode})}
+    <>
+      <TopBar title="Settings" />
+      <ScrollView
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}>
+        <Card style={styles.single}>
+          <Row
+            first
+            lead={<Tile icon="shield" color="received" />}
+            title="Only on this phone"
+            sub="FinTrack never goes online"
           />
-        ))}
-      </View>
+        </Card>
 
-      <View style={styles.switchRow}>
-        <View style={styles.flex}>
-          <Text style={styles.label}>App lock</Text>
-          <Text style={styles.help}>
-            {lockAvailable === false
-              ? 'Set a screen lock on your phone first (Settings, then Security).'
-              : 'Ask for your fingerprint, face or phone PIN when FinTrack opens.'}
-          </Text>
+        <Card style={styles.gap}>
+          <CardHeader title="Theme" />
+          <Segmented
+            options={THEMES}
+            value={settings.theme}
+            onChange={theme => update({theme})}
+          />
+        </Card>
+
+        <Card list>
+          <CardHeader title="Privacy" />
+          <Row
+            first
+            lead={<Tile icon="lock" />}
+            title="App lock"
+            sub={
+              lockAvailable === false
+                ? 'Set a phone lock first'
+                : 'Fingerprint, face or phone PIN'
+            }
+            right={
+              <Toggle
+                label="App lock"
+                value={settings.appLock}
+                disabled={!lockAvailable && !settings.appLock}
+                onChange={toggleLock}
+              />
+            }
+          />
+          {hiddenCount > 0 ? (
+            <Row
+              lead={<Tile icon="message" />}
+              title="Hidden messages"
+              sub="Marked as not a transaction"
+              onPress={() => setPanel('hidden')}
+              right={
+                <View style={styles.count}>
+                  <Txt weight={600}>{hiddenCount}</Txt>
+                  <Icon name="right" size={16} color="soft" />
+                </View>
+              }
+            />
+          ) : null}
+        </Card>
+
+        <Card list>
+          <CardHeader title="Your data" />
+          <Row
+            first
+            lead={<Tile icon="deposit" />}
+            title="Export"
+            sub="CSV or PDF"
+            onPress={() => setPanel('export')}
+            right={<Icon name="right" size={16} color="soft" />}
+          />
+        </Card>
+        {__DEV__ && <DebugSmsExport />}
+      </ScrollView>
+
+      <Sheet visible={panel === 'export'} title="Export" onClose={closePanel}>
+        <Segmented options={PERIODS} value={period} onChange={setPeriod} />
+        {exportError ? (
+          <Txt size={14} color="danger" style={styles.center}>
+            Couldn't make the file. Try again.
+          </Txt>
+        ) : null}
+        <View style={styles.buttons}>
+          <Button
+            label="CSV"
+            onPress={() => runExport('csv')}
+            style={styles.flex}
+          />
+          <Button
+            label="PDF"
+            onPress={() => runExport('pdf')}
+            style={styles.flex}
+          />
         </View>
-        <Switch
-          value={settings.appLock}
-          disabled={!lockAvailable && !settings.appLock}
-          onValueChange={toggleLock}
-          trackColor={{true: colors.activeTab, false: colors.tab}}
-          accessibilityLabel="App lock"
+      </Sheet>
+      <Sheet
+        visible={panel === 'hidden'}
+        title="Hidden messages"
+        onClose={closePanel}>
+        <Txt size={15} weight={400} color="mid" style={styles.center}>
+          You marked {hiddenCount} SMS as not a transaction.
+        </Txt>
+        <Button
+          label="Show them again"
+          onPress={() => {
+            closePanel();
+            onUnhideAll();
+          }}
         />
-      </View>
-
-      <Text style={styles.label}>Export</Text>
-      <View style={styles.wrap}>
-        {PERIODS.map(p => (
-          <Chip
-            key={p}
-            label={p}
-            selected={p === period}
-            onPress={() => setPeriod(p)}
-          />
-        ))}
-      </View>
-      <View style={styles.exportRow}>
-        <View style={styles.flex}>
-          <Button label="CSV" kind="plain" onPress={() => runExport('csv')} />
-        </View>
-        <View style={styles.gap} />
-        <View style={styles.flex}>
-          <Button label="PDF" kind="plain" onPress={() => runExport('pdf')} />
-        </View>
-      </View>
-      {exportError ? (
-        <Text style={styles.help}>Couldn't make the file. Try again.</Text>
-      ) : null}
-
-      {hiddenCount > 0 ? (
-        <>
-          <Text style={styles.label}>Hidden transactions</Text>
-          <Text style={styles.help}>
-            You marked {hiddenCount} SMS as not a transaction.
-          </Text>
-          <Button label="Show them again" kind="plain" onPress={onUnhideAll} />
-        </>
-      ) : null}
-    </ScrollView>
+      </Sheet>
+    </>
   );
 };
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    container: {padding: 24, paddingBottom: 48},
-    title: {color: c.text, fontSize: 26, fontWeight: 'bold', marginBottom: 8},
-    label: {
-      color: c.text,
-      fontWeight: '600',
-      fontSize: 15,
-      marginTop: 12,
-      marginBottom: 4,
+    container: {
+      paddingHorizontal: SPACE.side,
+      paddingBottom: SPACE.side,
+      gap: SPACE.gap,
     },
-    help: {color: c.textMuted, fontSize: 13},
-    wrap: {flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4},
-    switchRow: {flexDirection: 'row', alignItems: 'center', marginTop: 8},
-    flex: {flex: 1, paddingRight: 12},
-    exportRow: {flexDirection: 'row'},
-    gap: {width: 0},
+    single: {paddingVertical: 9},
+    gap: {gap: 12},
+    count: {flexDirection: 'row', alignItems: 'center', gap: 6},
+    toggle: {
+      width: 52,
+      height: 32,
+      borderRadius: 16,
+      padding: 4,
+      backgroundColor: c.barOff,
+    },
+    toggleOn: {backgroundColor: c.accent, alignItems: 'flex-end'},
+    knob: {width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF'},
+    knobOn: {backgroundColor: c.onAccent},
+    disabled: {opacity: 0.4},
+    buttons: {flexDirection: 'row', gap: 8},
+    flex: {flex: 1},
+    center: {textAlign: 'center'},
   });

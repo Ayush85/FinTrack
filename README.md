@@ -71,13 +71,13 @@ transaction alerts appear as soon as they arrive.
 
 The project follows a modular React Native structure:
 
-- **`src/components/`**: UI components (Header, StatisticsCard, TransactionCard, etc.).
+- **`src/components/`**: UI components, one file for each screen or panel; shared pieces (Card, Row, Sheet, Button) in `ui/`.
 - **`src/hooks/`**: Custom React hooks (`useTransactions`, `useFilters`) for state management.
 - **`src/services/`**: SMS permission and reading (`transactionService.ts`) and pure SMS parsing (`smsParser.ts`).
 - **`src/screens/`**: Main application screens (`FinTrack.tsx`).
 - **`src/utils/`**: Helper functions for formatting and data analysis.
 - **`src/types/`**: TypeScript interfaces and types.
-- **`src/constants/`**: Application constants, themes, and filter options.
+- **`src/constants/`**: Application constants.
 - **`android/app/src/main/java/com/infoharness/fintrack/SMSModule.kt`**: Native Android module for reading SMS.
 
 ---
@@ -107,7 +107,7 @@ export const analyzeTransactions = (transactions: Transaction[]) => {
 ## Permissions
 
 ### Android
-The app requires `READ_SMS` permission. This is handled at runtime via `TransactionService.ensureSMSPermission()`, which shows an explanation first and offers to open Settings if access was turned off. Release builds request no other permission (not even `INTERNET`):
+The app requires `READ_SMS` permission. This is handled at runtime by `useTransactions`: a welcome screen explains it first, Android asks only after a tap on Allow SMS, and a notice on Home offers to turn it back on. Release builds request no other permission (not even `INTERNET`):
 ```xml
 <uses-permission android:name="android.permission.READ_SMS" />
 ```

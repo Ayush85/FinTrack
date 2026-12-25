@@ -26,19 +26,20 @@ SMS-based money management
 > so SMS alerts are the only way to track spending automatically.
 
 **Is the permission needed for the app's core functionality?**
-Yes. Without SMS access the app shows nothing and offers a button to open Settings.
+Yes. Without SMS access the app finds nothing on its own. It then offers a button to turn the
+access on, and typing entries by hand.
 
 **Video (if the form asks for one)**
 Record a short screen recording, 30 to 60 seconds, on a real phone: open FinTrack, show the
-explanation dialog, tap Continue, allow SMS access, and show the totals and transaction list.
+welcome screen, tap Allow SMS, allow SMS access, and show the totals and transaction list.
 Upload it unlisted to YouTube or Google Drive and paste the link.
 
 ## Prominent disclosure (already in the app)
 
-Before the system permission prompt, FinTrack shows:
+Before the system permission prompt, FinTrack shows a full screen:
 
-> **Allow SMS access**
-> FinTrack reads bank and wallet SMS on this phone to find your transactions. Messages stay on
-> your phone and are never uploaded.
+> **Your bank texts, sorted**
+> FinTrack reads bank and wallet SMS and lists what you spent. They never leave this phone.
 
-with **Not now** and **Continue** buttons. The system prompt appears only after Continue.
+with **Allow SMS** and **Add by hand instead** buttons. The system prompt appears only after
+Allow SMS.

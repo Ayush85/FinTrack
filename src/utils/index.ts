@@ -87,8 +87,37 @@ const NUMBER_FORMAT = new Intl.NumberFormat('en-IN', {
 export const formatAmount = (amount: number): string =>
   NUMBER_FORMAT.format(Number.isFinite(amount) ? amount : 0);
 
-export const formatCurrency = (amount: number): string =>
-  `NPR ${formatAmount(amount)}`;
+const WHOLE_FORMAT = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0});
+
+/** As shown on screen: whole amounts without decimals, others with two. 1,23,456 or 99.50 */
+export const formatMoney = (amount: number): string =>
+  Number.isInteger(amount) ? WHOLE_FORMAT.format(amount) : formatAmount(amount);
+
+/** Totals and other sums, rounded to whole rupees. */
+export const formatTotal = (amount: number): string =>
+  WHOLE_FORMAT.format(Number.isFinite(amount) ? Math.round(amount) : 0);
+
+/** An amount while it is being typed: grouped, with the decimals exactly as typed. */
+export const formatTyped = (text: string): string => {
+  const [whole, decimals] = text.split('.');
+  const grouped = WHOLE_FORMAT.format(Number(whole || '0'));
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
+};
+
+/** The amount after a press on the number pad. Keeps it to 9 digits and 2 decimals. */
+export const typeKey = (text: string, key: string): string => {
+  if (key === 'del') {
+    return text.slice(0, -1);
+  }
+  if (key === '.') {
+    return text.includes('.') ? text : `${text || '0'}.`;
+  }
+  const [whole, decimals] = text.split('.');
+  if (decimals === undefined ? whole.length >= 9 : decimals.length >= 2) {
+    return text;
+  }
+  return text === '0' ? key : text + key;
+};
 
 /** True when the date falls in the range. Both ends are whole days and inclusive. */
 export const isInDateRange = (date: Date | null, range: DateRange): boolean => {
@@ -113,7 +142,7 @@ export const isInDateRange = (date: Date | null, range: DateRange): boolean => {
 };
 
 /**
- * Case-insensitive search over the text, sender, platform, category, note and amount.
+ * Case-insensitive search over the text, sender, merchant, account, category, note and amount.
  * Every word in the query must match somewhere.
  */
 export const matchesSearch = (txn: Transaction, query: string): boolean => {
@@ -128,6 +157,8 @@ export const matchesSearch = (txn: Transaction, query: string): boolean => {
     txn.category,
     txn.type,
     txn.note ?? '',
+    txn.merchant ?? '',
+    txn.account ?? '',
     String(txn.amount),
     formatAmount(txn.amount),
   ]

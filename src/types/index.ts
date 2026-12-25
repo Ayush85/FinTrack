@@ -44,8 +44,3 @@ export interface SMSMessage {
   /** Epoch milliseconds. */
   date?: number | string;
 }
-
-export interface StatisticsCardValue {
-  amount: string;
-  direction: 'out' | 'in';
-}

@@ -17,11 +17,11 @@ This document provides a comprehensive technical overview of the FinTrack mobile
 ## 2. Technical Stack
 - **Framework**: React Native (0.89.1, New Architecture)
 - **Language**: TypeScript (Primary), Kotlin (Native Android Bridge)
-- **Styling**: React Native StyleSheet with a central `COLORS` theme.
+- **Styling**: React Native StyleSheet with light and dark palettes in `src/theme.ts`.
 - **Libraries**: 
     - `react-native-safe-area-context`: Keeps content clear of the system bars (edge-to-edge).
-    - `@react-native-async-storage/async-storage`: Remembers that the SMS explanation was shown.
-    - Gradients use React Native's built-in `backgroundImage` style; no icon or SVG libraries.
+    - `@react-native-async-storage/async-storage`: Settings, the user's own entries and edits, and whether the SMS explanation was shown.
+    - No icon, SVG, chart or date picker libraries: these are drawn with plain views and images.
 
 ---
 
@@ -31,13 +31,12 @@ This document provides a comprehensive technical overview of the FinTrack mobile
 FinTrack/
 ├── android/               # Native Android project & SMS Bridge (SMSModule.kt)
 ├── src/
-│   ├── assets/            # SVG Logo and static resources
+│   ├── assets/            # Icons, background pictures
 │   ├── components/        # UI Components (Atomic Design)
-│   │   ├── ui/            # Reusable primitive components (Logo, etc.)
-│   ├── constants/         # Centralized Theme, Config, and Enums
+│   │   ├── ui/            # Shared pieces: Card, Row, Sheet, Button, Txt
+│   ├── constants/         # Config and Enums
 │   ├── hooks/             # Custom React Hooks (Business Logic separation)
 │   ├── services/          # API/Native Service wrappers (SMS Parser)
-│   ├── styles/            # Global styles and layout helpers
 │   ├── types/             # TypeScript Interfaces
 │   └── utils/             # Helper functions (Date formatting, Analysis)
 └── App.tsx                # Application Entry Point
@@ -68,13 +67,15 @@ The `analyzeTransactions` function iterates through parsed data to calculate sum
 
 ## 5. UI & Design System
 
-### Theme (`src/constants/index.ts`)
-- **Primary Gradient**: `#8C8CFF` to `#D89DFF` (Modern Purple/Lavender).
-- **Transaction Colors**: Green for Credit (`#43a047`), Red for Debit (`#e53935`).
-- **Cards**: White with 90% opacity for a glassmorphism feel over gradients.
+### Theme (`src/theme.ts`)
+- **Palettes**: `LIGHT` and `DARK`, with the same names in both. Components read the active one with `useTheme()`; no component has its own colors.
+- **Glass**: `Card` is a translucent fill with a bright edge over one still picture (`src/assets/mesh-light.jpg` and `mesh-dark.jpg`). There is no live blur, so it is cheap to draw and looks the same from Android 7 up. Shadows show from Android 9.
+- **Grid**: 20 dp side margin, 16 dp card padding, 12 dp between cards, 44 dp title row, 60 dp list rows (`SPACE`, `RADIUS`, `TOP_BAR`).
+- **Font**: Figtree, bundled in `android/app/src/main/assets/fonts` (license in `src/assets/Figtree-LICENSE.txt`). Use the `Txt` component, which picks the file for each weight.
+- **Icons**: white PNGs in `src/assets/icons`, colored by the `Icon` component.
 
-### Logo Implementation
-The logo is implemented as a functional SVG component in `src/components/ui/Logo.tsx`. This ensures the branding is always sharp regardless of screen density.
+### Screens
+`src/screens/FinTrack.tsx` holds the four tabs, the add screen and the edit panel. The dates on Home (day, week, month or a picked range) are worked out in `src/services/period.ts`.
 
 ---
 
@@ -91,11 +92,7 @@ When filling out the Play Store Data Safety form, use these values based on the 
 ---
 
 ## 7. App Icon Maintenance
-To update the app icon in the future:
-1. Use **Android Studio Image Asset Studio** (Right-click `android` folder -> New -> Image Asset).
-2. Select `src/assets/logo.svg` as the source.
-3. Set the background color to `#8C8CFF`.
-4. Run `./gradlew clean` in the `android` directory before rebuilding.
+The icon is an adaptive icon in `android/app/src/main/res/mipmap-*`: `ic_launcher_background` (soft colors), `ic_launcher_foreground` (glass tile with the arrow) and `ic_launcher_monochrome` (for themed icons), with `ic_launcher` and `ic_launcher_round` for Android 7. Replace them together, along with `play-store/graphics`.
 
 ---
 

@@ -1,4 +1,9 @@
-import {Alert, Linking, NativeModules, PermissionsAndroid, Platform} from 'react-native';
+import {
+  Linking,
+  NativeModules,
+  PermissionsAndroid,
+  Platform,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {SMSMessage, Transaction} from '../types';
 import {SMS_LOOKBACK_DAYS, SMS_READ_LIMIT} from '../constants';
@@ -8,65 +13,46 @@ import {parseTransactions} from './smsParser';
 const smsModule = () => NativeModules.SMSModule;
 const EXPLAINED_KEY = 'fintrack_sms_permission_explained';
 
-export class SmsPermissionError extends Error {
-  constructor(public readonly blocked: boolean) {
-    super(
-      blocked
-        ? 'SMS access is turned off for FinTrack. Turn it on in Settings to track transactions.'
-        : 'FinTrack needs SMS access to find your transactions.',
-    );
-    this.name = 'SmsPermissionError';
-  }
-}
+/** `new`: never asked. `off`: the user said no, or turned it off in the phone's settings. */
+export type SmsAccess = 'granted' | 'new' | 'off';
 
-const RATIONALE = {
-  title: 'Allow SMS access',
-  message:
-    'FinTrack reads bank and wallet SMS on this phone to find your transactions. ' +
-    'Messages stay on your phone and are never uploaded.',
-  buttonPositive: 'Continue',
-  buttonNegative: 'Not now',
-};
-
-/** Shows the in-app explanation once, before the system prompt. */
-const showExplanation = () =>
-  new Promise<boolean>(resolve => {
-    Alert.alert(
-      RATIONALE.title,
-      RATIONALE.message,
-      [
-        {text: RATIONALE.buttonNegative, style: 'cancel', onPress: () => resolve(false)},
-        {text: RATIONALE.buttonPositive, onPress: () => resolve(true)},
-      ],
-      {cancelable: false},
-    );
-  });
+const READ_SMS = PermissionsAndroid.PERMISSIONS.READ_SMS;
 
 export class TransactionService {
-  /** Asks for READ_SMS. Returns true when granted; throws SmsPermissionError otherwise. */
-  static async ensureSMSPermission(): Promise<void> {
+  private static ensureSupported() {
     if (Platform.OS !== 'android' || !smsModule()) {
       throw new Error('Reading SMS is only supported on Android.');
     }
-    const perm = PermissionsAndroid.PERMISSIONS.READ_SMS;
-    if (await PermissionsAndroid.check(perm)) {
-      return;
-    }
+  }
 
-    const explained = (await AsyncStorage.getItem(EXPLAINED_KEY)) === 'true';
-    if (!explained) {
-      const ok = await showExplanation();
-      if (!ok) {
-        throw new SmsPermissionError(false);
-      }
-      await AsyncStorage.setItem(EXPLAINED_KEY, 'true');
+  /** Whether SMS can be read now. Never shows a prompt. */
+  static async smsAccess(): Promise<SmsAccess> {
+    TransactionService.ensureSupported();
+    if (await PermissionsAndroid.check(READ_SMS)) {
+      return 'granted';
     }
+    return (await AsyncStorage.getItem(EXPLAINED_KEY)) === 'true'
+      ? 'off'
+      : 'new';
+  }
 
-    const result = await PermissionsAndroid.request(perm, RATIONALE);
-    if (result === PermissionsAndroid.RESULTS.GRANTED) {
-      return;
-    }
-    throw new SmsPermissionError(result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN);
+  /** The user has read the welcome screen, which explains the SMS access. */
+  static async markExplained(): Promise<void> {
+    await AsyncStorage.setItem(EXPLAINED_KEY, 'true');
+  }
+
+  /**
+   * Shows Android's SMS question. Call it only after the welcome screen or a tap on Turn on.
+   * `blocked` means Android no longer asks, so only the phone's settings can change it.
+   */
+  static async requestSmsAccess(): Promise<'granted' | 'denied' | 'blocked'> {
+    TransactionService.ensureSupported();
+    const result = await PermissionsAndroid.request(READ_SMS);
+    return result === PermissionsAndroid.RESULTS.GRANTED
+      ? 'granted'
+      : result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
+      ? 'blocked'
+      : 'denied';
   }
 
   static openSettings(): Promise<void> {
@@ -84,7 +70,6 @@ export class TransactionService {
   }
 
   static async getTransactions(): Promise<Transaction[]> {
-    await TransactionService.ensureSMSPermission();
     const messages = await TransactionService.fetchSMSMessages();
     return parseTransactions(messages);
   }

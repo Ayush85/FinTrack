@@ -33,9 +33,8 @@ class SpendWidgetProvider : AppWidgetProvider() {
 
     private fun money(amount: Double): String {
       val format = NumberFormat.getNumberInstance(Locale("en", "IN"))
-      format.minimumFractionDigits = 2
-      format.maximumFractionDigits = 2
-      return "NPR ${format.format(amount)}"
+      format.maximumFractionDigits = 0
+      return "Rs ${format.format(amount)}"
     }
 
     fun save(context: Context, day: String, today: Double, month: Double, hidden: Boolean) {
@@ -66,7 +65,7 @@ class SpendWidgetProvider : AppWidgetProvider() {
               R.id.widget_month, "This month ${money(prefs.getFloat("month", 0f).toDouble())}")
         }
         else -> {
-          views.setTextViewText(R.id.widget_today_amount, "NPR —")
+          views.setTextViewText(R.id.widget_today_amount, "Rs —")
           views.setTextViewText(R.id.widget_month, context.getString(R.string.widget_open))
         }
       }

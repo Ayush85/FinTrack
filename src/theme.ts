@@ -1,72 +1,131 @@
 /** Light and dark colour palettes. Components read the active one with useTheme(). */
 export interface Palette {
   isDark: boolean;
-  gradientStart: string;
-  gradientEnd: string;
-  card: string;
-  sheet: string;
-  input: string;
-  border: string;
-  overlay: string;
-  pill: string;
-  activeFilter: string;
-  tab: string;
-  activeTab: string;
-  debit: string;
-  credit: string;
-  warning: string;
-  text: string;
-  textSecondary: string;
-  textMuted: string;
-  textLight: string;
+  /** Behind the soft background picture, and shown until it is drawn. */
+  background: string;
+  /** Translucent fill of a glass panel, brighter at the top left. */
+  shine: string;
+  /** Bright rim of a glass panel. */
+  edge: string;
+  glow: string;
+  /** Fill of buttons and fields that sit on glass. */
+  control: string;
+  /** Tracks: segmented controls and progress bars. */
+  sunk: string;
+  line: string;
+  tile: string;
+  tileInk: string;
+  ink: string;
+  mid: string;
+  soft: string;
+  /** Days outside the period, or in the future. */
+  faint: string;
+  /** Main buttons and the selected item. */
+  accent: string;
   onAccent: string;
+  accentSoft: string;
+  /** The raised part of a segmented control. */
+  pill: string;
+  onPill: string;
+  scrim: string;
+  received: string;
+  spentBar: string;
+  receivedBar: string;
+  barOff: string;
+  barFuture: string;
+  warning: string;
+  warningBar: string;
+  danger: string;
+  dangerBar: string;
+  notice: string;
+  onNotice: string;
 }
 
 export const LIGHT: Palette = {
   isDark: false,
-  gradientStart: '#8C8CFF',
-  gradientEnd: '#D89DFF',
-  card: 'rgba(255, 255, 255, 0.9)',
-  sheet: '#ffffff',
-  input: '#f4f3f8',
-  border: '#dddde6',
-  overlay: 'rgba(0, 0, 0, 0.4)',
-  pill: 'rgba(255, 255, 255, 0.3)',
-  activeFilter: 'rgba(140, 78, 226, 0.12)',
-  tab: 'rgba(221, 221, 221, 0.8)',
-  activeTab: 'rgba(98, 0, 238, 0.8)',
-  debit: '#e53935',
-  credit: '#43a047',
-  warning: '#f59e0b',
-  text: '#000000',
-  textSecondary: '#333333',
-  textMuted: '#666666',
-  textLight: '#888888',
-  onAccent: '#ffffff',
+  background: '#FBF3EC',
+  shine:
+    'linear-gradient(150deg, rgba(255,255,255,0.74), rgba(255,255,255,0.46))',
+  edge: 'rgba(255,255,255,0.95)',
+  glow: '0 10px 30px rgba(110,70,45,0.13)',
+  control: 'rgba(255,255,255,0.58)',
+  sunk: 'rgba(70,45,30,0.075)',
+  line: 'rgba(80,55,40,0.13)',
+  tile: 'rgba(255,255,255,0.72)',
+  tileInk: '#3A2E29',
+  ink: '#211A17',
+  mid: '#4F443F',
+  soft: '#5F544E',
+  faint: 'rgba(33,26,23,0.42)',
+  accent: '#241C19',
+  onAccent: '#FFF8F2',
+  accentSoft: 'rgba(70,45,30,0.11)',
+  pill: '#FFFFFF',
+  onPill: '#211A17',
+  scrim: 'rgba(48,32,24,0.42)',
+  received: '#06624F',
+  spentBar: '#2E2521',
+  receivedBar: '#0F8F78',
+  barOff: 'rgba(33,26,23,0.22)',
+  barFuture: 'rgba(33,26,23,0.12)',
+  warning: '#7A4300',
+  warningBar: '#D98A1C',
+  danger: '#A3271F',
+  dangerBar: '#C8433A',
+  notice: 'rgba(255,232,190,0.85)',
+  onNotice: '#6E3E00',
 };
 
 export const DARK: Palette = {
   isDark: true,
-  gradientStart: '#1c1b2e',
-  gradientEnd: '#2d1f42',
-  card: 'rgba(42, 41, 58, 0.94)',
-  sheet: '#24232f',
-  input: '#302f3d',
-  border: '#3e3d4c',
-  overlay: 'rgba(0, 0, 0, 0.6)',
-  pill: 'rgba(255, 255, 255, 0.12)',
-  activeFilter: 'rgba(180, 140, 255, 0.18)',
-  tab: 'rgba(80, 80, 100, 0.8)',
-  activeTab: 'rgba(140, 90, 255, 0.9)',
-  debit: '#ff6b66',
-  credit: '#66d17a',
-  warning: '#fbbf24',
-  text: '#f2f2f7',
-  textSecondary: '#d2d2da',
-  textMuted: '#a3a3b0',
-  textLight: '#8b8b98',
-  onAccent: '#ffffff',
+  background: '#12100F',
+  shine:
+    'linear-gradient(150deg, rgba(255,255,255,0.125), rgba(255,255,255,0.05))',
+  edge: 'rgba(255,255,255,0.20)',
+  glow: '0 12px 30px rgba(0,0,0,0.28)',
+  control: 'rgba(255,255,255,0.085)',
+  sunk: 'rgba(255,255,255,0.09)',
+  line: 'rgba(255,255,255,0.11)',
+  tile: 'rgba(255,255,255,0.12)',
+  tileInk: '#F3EAE4',
+  ink: '#F8F3EF',
+  mid: '#DDD5CF',
+  soft: '#CDC4BE',
+  faint: 'rgba(255,255,255,0.38)',
+  accent: '#F7EFE9',
+  onAccent: '#211A17',
+  accentSoft: 'rgba(255,255,255,0.15)',
+  pill: '#F7EFE9',
+  onPill: '#211A17',
+  scrim: 'rgba(0,0,0,0.60)',
+  received: '#8BEBD3',
+  spentBar: '#EDE4DE',
+  receivedBar: '#35B79C',
+  barOff: 'rgba(255,255,255,0.28)',
+  barFuture: 'rgba(255,255,255,0.14)',
+  warning: '#FFCB7A',
+  warningBar: '#E9A63C',
+  danger: '#FFB5AD',
+  dangerBar: '#EE7268',
+  notice: 'rgba(255,196,110,0.18)',
+  onNotice: '#FFD79A',
 };
+
+/** One grid for every screen, in dp. */
+export const SPACE = {side: 20, card: 16, gap: 12} as const;
+export const RADIUS = {card: 24, control: 14, tile: 12} as const;
+/** Height of the title row under the status bar. */
+export const TOP_BAR = 44;
+
+/** Figtree, bundled in android/app/src/main/assets/fonts. */
+export const FONTS = {
+  400: 'Figtree-Regular',
+  500: 'Figtree-Medium',
+  600: 'Figtree-SemiBold',
+  700: 'Figtree-Bold',
+  800: 'Figtree-ExtraBold',
+} as const;
+export type Weight = keyof typeof FONTS;
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 

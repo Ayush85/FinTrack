@@ -1,8 +1,8 @@
 import React, {useState} from 'react';
-import {Alert, Pressable, Share, StyleSheet, Text} from 'react-native';
+import {Alert, Share} from 'react-native';
 import {TransactionService} from '../services/transactionService';
 import {buildExportRows, toCsv} from '../services/smsExport';
-import {COLORS} from '../constants';
+import {Button} from './ui/Button';
 
 /**
  * Debug builds only (rendered behind __DEV__). Exports bank and wallet SMS, with names and
@@ -15,7 +15,9 @@ export const DebugSmsExport: React.FC = () => {
   const exportSms = async () => {
     setBusy(true);
     try {
-      await TransactionService.ensureSMSPermission();
+      if ((await TransactionService.requestSmsAccess()) !== 'granted') {
+        return;
+      }
       const rows = buildExportRows(await TransactionService.fetchSMSMessages());
       if (rows.length === 0) {
         Alert.alert('Nothing to export', 'No bank or wallet SMS were found.');
@@ -33,28 +35,11 @@ export const DebugSmsExport: React.FC = () => {
   };
 
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Button
+      kind="text"
       disabled={busy}
-      style={styles.button}
-      onPress={exportSms}>
-      <Text style={styles.text}>{busy ? 'Exporting…' : 'Export SMS for labelling (debug)'}</Text>
-    </Pressable>
+      label={busy ? 'Exporting…' : 'Export SMS for labelling (debug)'}
+      onPress={exportSms}
+    />
   );
 };
-
-const styles = StyleSheet.create({
-  button: {
-    alignSelf: 'center',
-    borderColor: COLORS.TEXT.SECONDARY,
-    borderRadius: 16,
-    borderWidth: 1,
-    marginBottom: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  text: {
-    color: COLORS.TEXT.SECONDARY,
-    fontSize: 13,
-  },
-});
