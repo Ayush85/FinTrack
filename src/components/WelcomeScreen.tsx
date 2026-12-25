@@ -1,17 +1,13 @@
 import React from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import {ScrollView, StyleSheet, View, useWindowDimensions} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useThemedStyles} from '../state/settings';
 import {Palette, RADIUS, SPACE} from '../theme';
 import {Button} from './ui/Button';
 import {Card} from './ui/Card';
 import {Icon} from './ui/Icon';
-import {Row, Tile} from './ui/Row';
+import {SignedAmount} from './ui/Amount';
+import {DirectionTile, Row} from './ui/Row';
 import {Txt} from './ui/Txt';
 
 interface WelcomeScreenProps {
@@ -69,23 +65,23 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           <Card style={styles.result}>
             <Row
               first
-              lead={<Tile name="Bhatbhateni" />}
+              lead={<DirectionTile out />}
               title="Bhatbhateni"
-              sub="Today"
-              right={
-                <Txt size={16} weight={700}>
-                  1,860
-                </Txt>
-              }
+              sub="Payment, today"
+              right={<SignedAmount amount={1860} out />}
             />
           </Card>
         </View>
-        <Txt size={34} weight={800} style={styles.title} maxFontSizeMultiplier={1.1}>
+        <Txt
+          size={34}
+          weight={800}
+          style={styles.title}
+          maxFontSizeMultiplier={1.1}>
           Your bank texts, sorted
         </Txt>
         <Txt size={16} weight={400} color="mid" style={styles.text}>
-          FinTrack reads bank and wallet SMS and lists what you spent. They
-          never leave this phone.
+          FinTrack reads bank and wallet SMS and lists your income and expenses.
+          They never leave this phone.
         </Txt>
       </ScrollView>
       <View style={styles.buttons}>

@@ -1,7 +1,7 @@
 import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useTheme, useThemedStyles} from '../state/settings';
-import {Palette} from '../theme';
+import {Palette, RADIUS} from '../theme';
 import {TypeFilter} from '../types';
 import {formatTotal} from '../utils';
 import {
@@ -13,12 +13,27 @@ import {
   dayLabel,
 } from '../services/period';
 import {Card} from './ui/Card';
-import {Icon} from './ui/Icon';
+import {DirectionTile} from './ui/Row';
 import {Segmented} from './ui/Segmented';
 import {Txt} from './ui/Txt';
 
-const BAR_AREA = 64;
+const BAR_AREA = 70;
 const UNIT_OPTIONS = UNITS.map(u => ({value: u, label: u}));
+
+/** Marks a day with money in. */
+const Plus = () => (
+  <Txt
+    size={14}
+    weight={800}
+    color="received"
+    maxFontSizeMultiplier={1}
+    style={plus.text}>
+    +
+  </Txt>
+);
+const plus = StyleSheet.create({
+  text: {width: 14, height: 14, lineHeight: 14, textAlign: 'center'},
+});
 
 interface SummaryProps {
   totals: Totals;
@@ -46,30 +61,35 @@ export const Summary: React.FC<SummaryProps> = ({
 
   const total = (which: 'Debit' | 'Credit') => {
     const out = which === 'Debit';
-    const color = out ? 'ink' : 'received';
-    const label = out ? 'Spent' : 'Received';
+    const label = out ? 'Expense' : 'Income';
     const value = formatTotal(out ? totals.spent : totals.received);
+    const selected = type === which;
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{selected: type === which}}
+        accessibilityState={{selected}}
         accessibilityLabel={`${label} Rs ${value}`}
-        accessibilityHint={`Shows only money ${label.toLowerCase()}`}
-        onPress={() => onType(type === which ? 'All' : which)}
-        style={[
+        accessibilityHint={
+          selected
+            ? 'Shows everything again'
+            : `Shows only ${label.toLowerCase()}`
+        }
+        onPress={() => onType(selected ? 'All' : which)}
+        style={({pressed}) => [
           styles.total,
-          type !== 'All' && type !== which && styles.dimmed,
+          selected && styles.selected,
+          pressed && styles.pressed,
         ]}>
         <View style={styles.totalLabel}>
-          <Txt size={14} weight={600} color={color}>
+          <DirectionTile small out={out} />
+          <Txt weight={600} maxFontSizeMultiplier={1.15}>
             {label}
           </Txt>
-          <Icon name={out ? 'out' : 'in'} size={14} color={color} />
         </View>
         <Txt
-          size={28}
+          size={26}
           weight={800}
-          color={color}
+          color={out ? 'ink' : 'received'}
           numberOfLines={1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={1.15}
@@ -94,9 +114,9 @@ export const Summary: React.FC<SummaryProps> = ({
             <Pressable
               key={b.date.getDate()}
               accessibilityRole="button"
-              accessibilityLabel={`${dayLabel(b.date)}, spent ${formatTotal(
+              accessibilityLabel={`${dayLabel(b.date)}, expense ${formatTotal(
                 b.spent,
-              )}`}
+              )}${b.received ? `, income ${formatTotal(b.received)}` : ''}`}
               disabled={b.future}
               onPress={() => onDay(b.date)}
               style={styles.day}>
@@ -108,20 +128,21 @@ export const Summary: React.FC<SummaryProps> = ({
                     backgroundColor: b.future
                       ? colors.barFuture
                       : on
-                      ? colors.ink
+                      ? colors.expenseBar
                       : colors.barOff,
                   },
                 ]}
               />
-              <View
-                collapsable={false}
-                style={[styles.dot, b.received > 0 && styles.dotOn]}
-              />
+              <View style={styles.plus}>
+                {b.received > 0 ? <Plus /> : null}
+              </View>
             </Pressable>
           );
         })}
       </View>
-      <View style={styles.ticks} importantForAccessibility="no-hide-descendants">
+      <View
+        style={styles.ticks}
+        importantForAccessibility="no-hide-descendants">
         {bars.map((b, i) => (
           <View key={b.date.getDate()} style={styles.tick}>
             {i % 7 === 0 ? (
@@ -136,6 +157,25 @@ export const Summary: React.FC<SummaryProps> = ({
           </View>
         ))}
       </View>
+      <View style={styles.key} importantForAccessibility="no-hide-descendants">
+        <View style={styles.keyBar} />
+        <Txt size={12} color="mid" maxFontSizeMultiplier={1.15}>
+          Expense
+        </Txt>
+        <View style={styles.keyPlus}>
+          <Plus />
+        </View>
+        <Txt size={12} color="mid" maxFontSizeMultiplier={1.15}>
+          Income
+        </Txt>
+        <Txt
+          size={12}
+          color="soft"
+          maxFontSizeMultiplier={1.15}
+          style={styles.tip}>
+          Tap a day
+        </Txt>
+      </View>
       <Segmented
         options={UNIT_OPTIONS}
         value={period.unit}
@@ -148,14 +188,24 @@ export const Summary: React.FC<SummaryProps> = ({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    totals: {flexDirection: 'row', gap: 12},
-    total: {flex: 1, gap: 2},
-    dimmed: {opacity: 0.45},
+    totals: {flexDirection: 'row', gap: 8},
+    total: {
+      flex: 1,
+      gap: 6,
+      paddingVertical: 10,
+      paddingLeft: 11,
+      paddingRight: 8,
+      borderRadius: RADIUS.control,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+      backgroundColor: c.sunk,
+    },
+    selected: {borderColor: c.ink},
+    pressed: {opacity: 0.7},
     totalLabel: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      minHeight: 20,
+      gap: 8,
     },
     totalValue: {letterSpacing: -0.9},
     bars: {flexDirection: 'row', height: BAR_AREA, marginTop: 12},
@@ -164,14 +214,27 @@ const makeStyles = (c: Palette) =>
       height: BAR_AREA,
       alignItems: 'center',
       justifyContent: 'flex-end',
-      gap: 4,
     },
     bar: {width: 6, borderRadius: 3},
-    dot: {width: 4, height: 4, borderRadius: 2},
-    dotOn: {backgroundColor: c.received},
-    ticks: {flexDirection: 'row', height: 16, marginTop: 4},
+    plus: {height: 14},
+    ticks: {flexDirection: 'row', height: 16},
     tick: {flex: 1, alignItems: 'center'},
     // Wider than its day, so two digits stay on one line.
     tickText: {width: 24, textAlign: 'center'},
+    key: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: 8,
+      minHeight: 18,
+    },
+    keyBar: {
+      width: 5,
+      height: 12,
+      borderRadius: 2.5,
+      marginRight: 5,
+      backgroundColor: c.expenseBar,
+    },
+    keyPlus: {marginLeft: 12, marginRight: 3},
+    tip: {flex: 1, textAlign: 'right'},
     units: {marginTop: 12},
   });

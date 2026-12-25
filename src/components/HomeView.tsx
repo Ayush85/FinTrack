@@ -14,7 +14,7 @@ import {
 import {DateSheet} from './DateSheet';
 import {Empty} from './Notice';
 import {Summary} from './Summary';
-import {TransactionList} from './TransactionList';
+import {OnlyLine, TransactionList} from './TransactionList';
 import {IconButton} from './ui/Button';
 import {TopBar} from './ui/TopBar';
 
@@ -99,13 +99,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
               onUnit={u => setPeriod(periodAt(u, period.to))}
             />
             {notice}
+            {type === 'All' ? null : (
+              <OnlyLine
+                what={type === 'Debit' ? 'expenses' : 'income'}
+                onShowAll={() => setType('All')}
+              />
+            )}
           </>
         }
         empty={
           transactions.length ? (
             <Empty
               title="Nothing here"
-              text="No transactions for these dates."
+              text={`No ${
+                type === 'All'
+                  ? 'transactions'
+                  : type === 'Debit'
+                  ? 'expenses'
+                  : 'income'
+              } for these dates.`}
             />
           ) : (
             <Empty

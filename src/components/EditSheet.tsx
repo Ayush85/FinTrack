@@ -5,6 +5,7 @@ import {FONTS} from '../theme';
 import {Transaction} from '../types';
 import {TransactionCategory} from '../constants';
 import {CASH_ACCOUNT} from '../services/enrich';
+import {nameOf} from '../services/describe';
 import {dayLabel} from '../services/period';
 import {isOutflow, parseAmountInput} from '../utils';
 import {
@@ -19,7 +20,7 @@ import {DateSheet} from './DateSheet';
 import {AmountInput} from './ui/Amount';
 import {Button} from './ui/Button';
 import {Card, CardHeader} from './ui/Card';
-import {Field, Tile} from './ui/Row';
+import {Field} from './ui/Row';
 import {Segmented} from './ui/Segmented';
 import {Choices, Sheet} from './ui/Sheet';
 import {Txt} from './ui/Txt';
@@ -57,10 +58,10 @@ export const EditSheet: React.FC<EditSheetProps> = ({
 }) => {
   const colors = useTheme();
   const isSms = transaction?.source === 'sms';
-  const [side, setSide] = useState<Side>('Spent');
+  const [side, setSide] = useState<Side>('Expense');
   const [text, setText] = useState('');
   const [category, setCategory] = useState<TransactionCategory>('Payment');
-  const [where, setWhere] = useState('');
+  const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [account, setAccount] = useState(CASH_ACCOUNT);
   const [date, setDate] = useState(() => new Date());
@@ -70,10 +71,10 @@ export const EditSheet: React.FC<EditSheetProps> = ({
 
   useEffect(() => {
     if (visible && transaction) {
-      setSide(isOutflow(transaction) ? 'Spent' : 'Received');
+      setSide(isOutflow(transaction) ? 'Expense' : 'Income');
       setText(String(transaction.amount));
       setCategory(transaction.category);
-      setWhere(transaction.merchant ?? '');
+      setName(nameOf(transaction));
       setNote(transaction.note ?? '');
       setAccount(transaction.account ?? CASH_ACCOUNT);
       setDate(transaction.date);
@@ -88,7 +89,7 @@ export const EditSheet: React.FC<EditSheetProps> = ({
   const closePanel = () => setPanel(null);
   const unchanged =
     category === transaction.category &&
-    (side === 'Spent') === isOutflow(transaction);
+    (side === 'Expense') === isOutflow(transaction);
   const save = () => {
     if (amount !== null) {
       onSave({
@@ -97,13 +98,14 @@ export const EditSheet: React.FC<EditSheetProps> = ({
         category,
         note: note.trim(),
         date,
-        merchant: where.trim(),
+        merchant: name.trim(),
         account,
       });
     }
   };
   const input = (
     label: string,
+    placeholder: string,
     value: string,
     onChange: (t: string) => void,
     maxLength: number,
@@ -111,7 +113,7 @@ export const EditSheet: React.FC<EditSheetProps> = ({
     <TextInput
       value={value}
       onChangeText={onChange}
-      placeholder="Optional"
+      placeholder={placeholder}
       placeholderTextColor={colors.soft}
       selectionColor={colors.soft}
       cursorColor={colors.ink}
@@ -125,30 +127,26 @@ export const EditSheet: React.FC<EditSheetProps> = ({
   return (
     <Sheet visible={visible} title="Edit transaction" onClose={onClose}>
       <Card>
-        <View style={styles.who}>
-          <Tile name={where || transaction.address} />
-          <View style={styles.names}>
-            <Txt size={16} weight={600} numberOfLines={1}>
-              {where || transaction.address}
-            </Txt>
-            <Txt size={13} weight={400} color="soft" numberOfLines={1}>
-              {account}, {dayLabel(date)}
-            </Txt>
-          </View>
-        </View>
+        <Segmented options={SIDES} value={side} onChange={setSide} />
         <View style={styles.amount}>
-          <AmountInput value={text} onChange={setText} label="Amount" />
+          <AmountInput
+            value={text}
+            onChange={setText}
+            label="Amount"
+            out={side === 'Expense'}
+          />
           {amount === null ? (
             <Txt size={13} color="danger" style={styles.center}>
               Enter an amount above 0, like 1250 or 1250.50
             </Txt>
           ) : null}
         </View>
-        <Segmented options={SIDES} value={side} onChange={setSide} />
       </Card>
       <Card style={styles.fields}>
+        <Field first label="Name">
+          {input('Name', 'Add a name', name, setName, 60)}
+        </Field>
         <Field
-          first
           label="Category"
           value={category}
           onPress={() => setPanel('Category')}
@@ -167,10 +165,9 @@ export const EditSheet: React.FC<EditSheetProps> = ({
             />
           </>
         )}
-        <Field label={side === 'Spent' ? 'Where' : 'From'}>
-          {input('Where', where, setWhere, 60)}
+        <Field label="Note">
+          {input('Note', 'Add a note', note, setNote, 200)}
         </Field>
-        <Field label="Note">{input('Note', note, setNote, 200)}</Field>
       </Card>
       {isSms ? (
         <Card style={styles.sms}>
@@ -178,8 +175,8 @@ export const EditSheet: React.FC<EditSheetProps> = ({
             title={`SMS from ${transaction.address}`}
             right={
               <Txt size={14} color="mid">
-                {two(transaction.date.getHours())}:
-                {two(transaction.date.getMinutes())}
+                {dayLabel(transaction.date)}, {two(transaction.date.getHours())}
+                :{two(transaction.date.getMinutes())}
               </Txt>
             }
           />
@@ -190,22 +187,16 @@ export const EditSheet: React.FC<EditSheetProps> = ({
       ) : null}
       <Button label="Save" disabled={amount === null} onPress={save} />
       {isSms ? (
-        <View style={styles.actions}>
+        <>
           {transaction.edited ? (
-            <Button
-              kind="text"
-              label="Undo my changes"
-              onPress={onReset}
-              style={styles.flex}
-            />
+            <Button kind="text" label="Undo my changes" onPress={onReset} />
           ) : null}
           <Button
             kind="danger"
-            label="Not a transaction"
+            label="This isn't a transaction"
             onPress={onHide}
-            style={styles.flex}
           />
-        </View>
+        </>
       ) : (
         <Button kind="danger" label="Delete" onPress={onDelete} />
       )}
@@ -253,9 +244,7 @@ export const EditSheet: React.FC<EditSheetProps> = ({
 };
 
 const styles = StyleSheet.create({
-  who: {flexDirection: 'row', alignItems: 'center', gap: 12},
-  names: {flex: 1, gap: 1},
-  amount: {marginVertical: 12},
+  amount: {marginTop: 12},
   center: {textAlign: 'center'},
   fields: {paddingVertical: 3},
   input: {
@@ -269,6 +258,4 @@ const styles = StyleSheet.create({
   },
   sms: {gap: 4},
   message: {lineHeight: 20},
-  actions: {flexDirection: 'row', gap: 8},
-  flex: {flex: 1},
 });

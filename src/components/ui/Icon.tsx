@@ -14,7 +14,6 @@ const ICONS = {
   close: require('../../assets/icons/close.png'),
   deposit: require('../../assets/icons/deposit.png'),
   drop: require('../../assets/icons/drop.png'),
-  filter: require('../../assets/icons/filter.png'),
   home: require('../../assets/icons/home.png'),
   in: require('../../assets/icons/in.png'),
   left: require('../../assets/icons/left.png'),
@@ -24,6 +23,7 @@ const ICONS = {
   message: require('../../assets/icons/message.png'),
   other: require('../../assets/icons/other.png'),
   out: require('../../assets/icons/out.png'),
+  pen: require('../../assets/icons/pen.png'),
   phone: require('../../assets/icons/phone.png'),
   plus: require('../../assets/icons/plus.png'),
   right: require('../../assets/icons/right.png'),
@@ -41,11 +41,7 @@ interface IconProps {
   color?: ColorName;
 }
 
-export const Icon: React.FC<IconProps> = ({
-  name,
-  size = 20,
-  color = 'ink',
-}) => {
+export const Icon: React.FC<IconProps> = ({name, size = 20, color = 'ink'}) => {
   const colors = useTheme();
   return (
     <Image

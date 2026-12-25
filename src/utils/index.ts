@@ -93,6 +93,10 @@ const WHOLE_FORMAT = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0});
 export const formatMoney = (amount: number): string =>
   Number.isInteger(amount) ? WHOLE_FORMAT.format(amount) : formatAmount(amount);
 
+/** Marks money out with a minus and money in with a plus. */
+export const signed = (text: string, out: boolean): string =>
+  `${out ? '−' : '+'}${text}`;
+
 /** Totals and other sums, rounded to whole rupees. */
 export const formatTotal = (amount: number): string =>
   WHOLE_FORMAT.format(Number.isFinite(amount) ? Math.round(amount) : 0);

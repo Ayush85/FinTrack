@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useMemo, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
 import {TransactionCategory} from '../constants';
 import {
@@ -8,11 +8,22 @@ import {
   dailyAllowance,
 } from '../services/insights';
 import {CategoryShare, MonthTotal, Recurring} from '../services/analytics';
-import {MONTH_NAMES, shortDate} from '../services/period';
-import {formatMoney, formatTotal, parseAmountInput} from '../utils';
+import {
+  MONTH_NAMES,
+  dayLabel,
+  inPeriod,
+  ofType,
+  periodAt,
+  shortDate,
+} from '../services/period';
+import {ShowOnly} from '../hooks';
+import {shortAccount} from '../services/describe';
+import {Transaction} from '../types';
+import {formatMoney, formatTotal, parseAmountInput, signed} from '../utils';
 import {useTheme, useThemedStyles} from '../state/settings';
 import {Palette, SPACE} from '../theme';
 import {ALL_CATEGORIES, CATEGORY_ICONS} from './form';
+import {TransactionRow} from './TransactionList';
 import {AmountInput, BigAmount} from './ui/Amount';
 import {Button} from './ui/Button';
 import {Card, CardHeader} from './ui/Card';
@@ -23,16 +34,28 @@ import {TopBar} from './ui/TopBar';
 import {ColorName, Txt} from './ui/Txt';
 
 interface InsightsViewProps {
+  transactions: Transaction[];
   budgets: BudgetProgress[];
   accounts: AccountSummary[];
   trend: MonthTotal[];
   shares: CategoryShare[];
   recurring: Recurring[];
   onSetBudget: (key: string, limit: number) => void;
+  onPressItem: (txn: Transaction) => void;
+  /** Opens the Transactions tab with only these. */
+  onShowOnly: (only: ShowOnly) => void;
 }
 
 const BUDGET_KEYS = [ALL_SPENDING, ...ALL_CATEGORIES];
 const CHART_HEIGHT = 112;
+/** Payments listed in a category before See all. */
+const BIGGEST = 4;
+const BUDGET_COLORS = {ok: 'soft', warn: 'warning', over: 'danger'} as const;
+
+const overText = (b: BudgetProgress) =>
+  b.spent > b.limit
+    ? `${formatTotal(b.spent - b.limit)} over ${formatTotal(b.limit)}`
+    : `All of ${formatTotal(b.limit)} used`;
 
 const Bar: React.FC<{ratio: number; color: string; height?: number}> = ({
   ratio,
@@ -119,6 +142,19 @@ const Hero: React.FC<{
             ]}
           />
         </View>
+        <View style={base.today}>
+          <Txt
+            size={12}
+            color="soft"
+            maxFontSizeMultiplier={1.15}
+            style={[
+              base.todayText,
+              // Kept inside the card on the first and last days.
+              {left: `${Math.min(0.92, Math.max(0.08, a.passed)) * 100}%`},
+            ]}>
+            Today
+          </Txt>
+        </View>
         <View style={base.between}>
           <Txt size={14} color="mid" style={base.shrink}>
             {over
@@ -162,8 +198,8 @@ const Trend: React.FC<{trend: MonthTotal[]}> = ({trend}) => {
       <View style={styles.legend}>
         {(
           [
-            ['Spent', colors.spentBar, shown?.spent],
-            ['Received', colors.receivedBar, shown?.received],
+            ['Expense', colors.expenseBar, shown?.spent],
+            ['Income', colors.receivedBar, shown?.received],
           ] as const
         ).map(([name, color, value]) => (
           <View key={name} style={styles.legendItem}>
@@ -183,9 +219,9 @@ const Trend: React.FC<{trend: MonthTotal[]}> = ({trend}) => {
             key={`${m.year}-${m.month}`}
             accessibilityRole="button"
             accessibilityState={{selected: i === index}}
-            accessibilityLabel={`${m.label}: spent ${formatTotal(
+            accessibilityLabel={`${m.label}: expense ${formatTotal(
               m.spent,
-            )}, received ${formatTotal(m.received)}`}
+            )}, income ${formatTotal(m.received)}`}
             onPress={() => setPicked(i)}
             style={styles.month}>
             <View style={styles.bars}>
@@ -194,7 +230,7 @@ const Trend: React.FC<{trend: MonthTotal[]}> = ({trend}) => {
                   styles.bar,
                   {
                     height: barHeight(m.spent),
-                    backgroundColor: colors.spentBar,
+                    backgroundColor: colors.expenseBar,
                   },
                 ]}
               />
@@ -222,12 +258,15 @@ const Trend: React.FC<{trend: MonthTotal[]}> = ({trend}) => {
 };
 
 export const InsightsView: React.FC<InsightsViewProps> = ({
+  transactions,
   budgets,
   accounts,
   trend,
   shares,
   recurring,
   onSetBudget,
+  onPressItem,
+  onShowOnly,
 }) => {
   const styles = useThemedStyles(makeStyles);
   const colors = useTheme();
@@ -236,6 +275,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const [key, setKey] = useState(ALL_SPENDING);
   const [text, setText] = useState('');
   const [choosing, setChoosing] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  /** The category being looked into. Kept while its panel closes. */
+  const [category, setCategory] = useState('');
 
   const budgetOf = (k: string) => budgets.find(b => b.key === k);
   const open = (k: string) => {
@@ -243,6 +285,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     setKey(k);
     setText(limit ? String(limit) : '');
     setChoosing(false);
+    setViewing(false);
     setEditing(true);
   };
   const limit = parseAmountInput(text);
@@ -256,75 +299,72 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     ...shares,
     ...budgets
       .filter(
-        b =>
-          b.key !== ALL_SPENDING && !shares.some(s => s.category === b.key),
+        b => b.key !== ALL_SPENDING && !shares.some(s => s.category === b.key),
       )
       .map(b => ({category: b.key, amount: 0, share: 0})),
   ];
   const unused = BUDGET_KEYS.filter(k => !budgetOf(k));
 
+  const thisMonth = () => periodAt('Month', new Date());
+  const inside = useMemo(
+    () =>
+      ofType(inPeriod(transactions, periodAt('Month', new Date())), 'Debit')
+        .filter(t => t.category === category)
+        .sort((a, b) => b.amount - a.amount),
+    [transactions, category],
+  );
+  const openCategory = (name: string) => {
+    setCategory(name);
+    setViewing(true);
+  };
+
+  const budgetBar = (b: BudgetProgress, height?: number) => (
+    <Bar
+      ratio={b.ratio}
+      height={height}
+      color={
+        b.status === 'over'
+          ? colors.dangerBar
+          : b.status === 'warn'
+          ? colors.warningBar
+          : colors.receivedBar
+      }
+    />
+  );
+
   const categoryRow = (s: CategoryShare, i: number) => {
     const b = budgetOf(s.category);
-    const lead = (
-      <Tile
-        icon={CATEGORY_ICONS[s.category as TransactionCategory] ?? 'other'}
-      />
-    );
-    const right = (
-      <Txt size={16} weight={700}>
-        {formatTotal(s.amount)}
-      </Txt>
-    );
-    if (!b) {
-      return (
-        <Row
-          key={s.category}
-          first={i === 0}
-          lead={lead}
-          title={s.category}
-          sub={`${Math.round(s.share * 100)}% of spending`}
-          right={right}
-          onPress={() => open(s.category)}
-          hint="Sets a budget"
-        />
-      );
-    }
     return (
       <Row
         key={s.category}
         first={i === 0}
-        lead={lead}
+        lead={
+          <Tile
+            icon={CATEGORY_ICONS[s.category as TransactionCategory] ?? 'other'}
+          />
+        }
         title={s.category}
         sub={
-          b.status === 'over'
-            ? b.spent > b.limit
-              ? `${formatTotal(b.spent - b.limit)} over ${formatTotal(b.limit)}`
-              : `All of ${formatTotal(b.limit)} used`
+          !b
+            ? `${Math.round(s.share * 100)}% of spending`
+            : b.status === 'over'
+            ? overText(b)
             : `${Math.round(b.ratio * 100)}% of ${formatTotal(b.limit)}`
         }
-        subColor={
-          b.status === 'over'
-            ? 'danger'
-            : b.status === 'warn'
-            ? 'warning'
-            : 'soft'
+        subColor={b ? BUDGET_COLORS[b.status] : 'soft'}
+        right={
+          <Txt size={16} weight={700}>
+            {formatTotal(s.amount)}
+          </Txt>
         }
-        right={right}
-        onPress={() => open(s.category)}
-        hint="Changes the budget">
-        <Bar
-          ratio={b.ratio}
-          color={
-            b.status === 'over'
-              ? colors.dangerBar
-              : b.status === 'warn'
-              ? colors.warningBar
-              : colors.receivedBar
-          }
-        />
+        chevron
+        onPress={() => openCategory(s.category)}
+        hint="Shows the payments inside it">
+        {b ? budgetBar(b) : null}
       </Row>
     );
   };
+  const viewed = budgetOf(category);
 
   return (
     <>
@@ -351,7 +391,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             right={
               total ? (
                 <Txt size={14} color="mid">
-                  {formatTotal(total)}
+                  {formatTotal(total)} spent
                 </Txt>
               ) : null
             }
@@ -379,12 +419,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             title="Accounts"
             right={
               accounts.length ? (
-                <View style={styles.columns}>
+                <View style={[styles.columns, styles.columnHeads]}>
                   <Txt size={13} color="mid" style={styles.column}>
-                    Received
+                    Income
                   </Txt>
                   <Txt size={13} color="mid" style={styles.column}>
-                    Spent
+                    Expense
                   </Txt>
                 </View>
               ) : null
@@ -397,13 +437,18 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 first={i === 0}
                 title={a.account.split(' ••')[0]}
                 sub={a.account.match(/••.*/)?.[0]}
+                chevron
+                hint="Shows its transactions this month"
+                onPress={() =>
+                  onShowOnly({account: a.account, range: thisMonth()})
+                }
                 right={
                   <View style={styles.columns}>
                     <Txt weight={700} color="received" style={styles.column}>
-                      {a.received ? `+${formatTotal(a.received)}` : ''}
+                      {a.received ? signed(formatTotal(a.received), false) : ''}
                     </Txt>
                     <Txt weight={700} style={styles.column}>
-                      {a.spent ? formatTotal(a.spent) : ''}
+                      {a.spent ? signed(formatTotal(a.spent), true) : ''}
                     </Txt>
                   </View>
                 }
@@ -415,7 +460,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         </Card>
 
         <Card list>
-          <CardHeader title="Repeats" />
+          <CardHeader title="Regular payments" />
           {recurring.length ? (
             recurring.map((r, i) => (
               <Row
@@ -423,6 +468,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 first={i === 0}
                 title={r.merchant}
                 sub={`${r.cadence}, next about ${shortDate(r.next)}`}
+                chevron
+                hint="Shows the earlier ones"
+                onPress={() => onShowOnly({search: r.merchant})}
                 right={
                   <Txt size={16} weight={700}>
                     {formatMoney(r.amount)}
@@ -431,11 +479,84 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               />
             ))
           ) : (
-            <Row first title="No repeating payments yet" />
+            <Row first title="None yet" />
           )}
         </Card>
       </ScrollView>
 
+      <Sheet
+        visible={viewing}
+        title={category}
+        onClose={() => setViewing(false)}>
+        <Card>
+          <View style={styles.categoryTop}>
+            <View style={base.shrink}>
+              <Txt size={13} color="soft">
+                {MONTH_NAMES[new Date().getMonth()]}
+              </Txt>
+              <Txt
+                size={28}
+                weight={800}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.15}
+                style={styles.categoryTotal}>
+                Rs {formatTotal(spentOn(category))}
+              </Txt>
+            </View>
+            <Button
+              kind="glass"
+              label={viewed ? 'Change budget' : 'Set a budget'}
+              onPress={() => open(category)}
+              style={styles.categoryButton}
+            />
+          </View>
+          {viewed ? (
+            <View style={styles.categoryBudget}>
+              {budgetBar(viewed, 8)}
+              <Txt size={13} weight={600} color={BUDGET_COLORS[viewed.status]}>
+                {viewed.status === 'over'
+                  ? overText(viewed)
+                  : `${formatTotal(
+                      viewed.limit - viewed.spent,
+                    )} left of ${formatTotal(viewed.limit)}`}
+              </Txt>
+            </View>
+          ) : null}
+        </Card>
+        <Card list>
+          <CardHeader
+            title={inside.length > 1 ? 'Biggest first' : 'This month'}
+          />
+          {inside.length ? (
+            inside.slice(0, BIGGEST).map((t, i) => (
+              <TransactionRow
+                key={t.id}
+                transaction={t}
+                detail={[dayLabel(t.date), shortAccount(t)]
+                  .filter(Boolean)
+                  .join(', ')}
+                first={i === 0}
+                onPress={txn => {
+                  setViewing(false);
+                  onPressItem(txn);
+                }}
+              />
+            ))
+          ) : (
+            <Row first title="Nothing spent this month" />
+          )}
+        </Card>
+        {inside.length > BIGGEST ? (
+          <Button
+            label={`See all ${inside.length}`}
+            onPress={() => {
+              setViewing(false);
+              onShowOnly({type: 'Debit', category, range: thisMonth()});
+            }}
+          />
+        ) : null}
+      </Sheet>
       <Sheet
         visible={choosing}
         title="Add a budget"
@@ -494,11 +615,18 @@ const base = StyleSheet.create({
   heroButton: {marginTop: 12},
   pace: {height: 16, justifyContent: 'center', marginTop: 12},
   mark: {position: 'absolute', top: 0, width: 2, height: 16, borderRadius: 1},
+  today: {height: 16},
+  todayText: {
+    position: 'absolute',
+    width: 56,
+    marginLeft: -28,
+    textAlign: 'center',
+  },
   between: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 8,
+    marginTop: 4,
   },
   shrink: {flexShrink: 1},
   status: {flexDirection: 'row', alignItems: 'center', gap: 4},
@@ -535,6 +663,17 @@ const makeStyles = (c: Palette) =>
     },
     bar: {width: 12, borderTopLeftRadius: 4, borderTopRightRadius: 4},
     columns: {flexDirection: 'row'},
+    // Lines the headings up with the amounts, which have an arrow after them.
+    columnHeads: {marginRight: 16},
+    categoryTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    categoryTotal: {letterSpacing: -0.9},
+    categoryButton: {paddingHorizontal: 14},
+    categoryBudget: {marginTop: 14, gap: 8},
     column: {width: 80, textAlign: 'right'},
     budget: {alignItems: 'center', paddingVertical: 22, gap: 8},
     center: {textAlign: 'center'},

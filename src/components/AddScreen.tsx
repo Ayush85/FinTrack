@@ -57,7 +57,7 @@ interface AddScreenProps {
   oldest: Date;
 }
 
-type Panel = 'Where' | 'Account' | 'Date' | 'Note' | null;
+type Panel = 'Name' | 'Account' | 'Date' | 'Note' | null;
 
 /** Adds a transaction by hand: amount on its own number pad, a category, and the rest optional. */
 export const AddScreen: React.FC<AddScreenProps> = ({
@@ -70,10 +70,10 @@ export const AddScreen: React.FC<AddScreenProps> = ({
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const {height} = useWindowDimensions();
-  const [side, setSide] = useState<Side>('Spent');
+  const [side, setSide] = useState<Side>('Expense');
   const [text, setText] = useState('');
   const [category, setCategory] = useState<TransactionCategory>('Payment');
-  const [where, setWhere] = useState('');
+  const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [account, setAccount] = useState(CASH_ACCOUNT);
   const [date, setDate] = useState(() => new Date());
@@ -81,10 +81,10 @@ export const AddScreen: React.FC<AddScreenProps> = ({
 
   useEffect(() => {
     if (visible) {
-      setSide('Spent');
+      setSide('Expense');
       setText('');
       setCategory('Payment');
-      setWhere('');
+      setName('');
       setNote('');
       setAccount(CASH_ACCOUNT);
       setDate(new Date());
@@ -106,7 +106,7 @@ export const AddScreen: React.FC<AddScreenProps> = ({
     ? 38
     : Math.min(72, Math.max(46, (room - REST) / 4));
   const details: Array<{panel: Panel & string; value: string}> = [
-    {panel: 'Where', value: where},
+    {panel: 'Name', value: name},
     {panel: 'Account', value: account},
     {
       panel: 'Date',
@@ -137,6 +137,7 @@ export const AddScreen: React.FC<AddScreenProps> = ({
             <BigAmount
               center
               value={formatTyped(text)}
+              out={side === 'Expense'}
               faded={!text}
               style={compact ? styles.amountSmall : styles.amount}
             />
@@ -233,7 +234,7 @@ export const AddScreen: React.FC<AddScreenProps> = ({
             </View>
           ))}
           <Button
-            label="Save"
+            label={`Save ${side.toLowerCase()}`}
             disabled={amount === null}
             style={styles.save}
             onPress={() =>
@@ -244,7 +245,7 @@ export const AddScreen: React.FC<AddScreenProps> = ({
                 category,
                 note,
                 date,
-                merchant: where,
+                merchant: name,
                 account,
               })
             }
@@ -253,14 +254,14 @@ export const AddScreen: React.FC<AddScreenProps> = ({
       </Backdrop>
 
       <TextSheet
-        visible={panel === 'Where'}
-        title={side === 'Spent' ? 'Where' : 'From'}
-        value={where}
+        visible={panel === 'Name'}
+        title="Name"
+        value={name}
         placeholder="Shop or person"
         maxLength={60}
         onClose={closePanel}
         onDone={t => {
-          setWhere(t);
+          setName(t);
           closePanel();
         }}
       />

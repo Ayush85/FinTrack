@@ -66,12 +66,18 @@ afterEach(async () => {
 test('renders transactions read from SMS', async () => {
   await open();
   expect(texts()).toEqual(
-    expect.arrayContaining(['Spent', 'Received', '120', 'Today']),
+    expect.arrayContaining(['Expense', 'Income', '−120', 'Today']),
   );
+  // The SMS names nobody, so the row says what it was, never the bank or a code.
+  expect(texts()).toEqual(expect.arrayContaining(['Payment', 'Nabil Bank']));
+  // The bar has icons only, and still tells a screen reader each name.
+  for (const tab of ['Home', 'Transactions', 'Insights', 'Settings']) {
+    expect(texts()).not.toContain(tab);
+    expect(
+      tree.root.findAllByProps({accessibilityLabel: tab}).length,
+    ).toBeGreaterThan(0);
+  }
   // Home stays simple: no search box there; the tabs reach the rest.
-  expect(texts()).toEqual(
-    expect.arrayContaining(['Home', 'Transactions', 'Insights', 'Settings']),
-  );
   expect(
     tree.root.findAllByProps({accessibilityLabel: 'Search transactions'}),
   ).toHaveLength(0);
@@ -80,7 +86,9 @@ test('renders transactions read from SMS', async () => {
 test('every tab opens', async () => {
   await open();
   await press('Transactions');
-  expect(texts()).toContain('All dates');
+  expect(texts()).toEqual(
+    expect.arrayContaining(['Transactions', 'All dates']),
+  );
   await press('Insights');
   expect(texts()).toEqual(
     expect.arrayContaining(['Where it went', 'Last 6 months', 'Accounts']),
@@ -89,15 +97,46 @@ test('every tab opens', async () => {
   expect(texts()).toEqual(expect.arrayContaining(['App lock', 'Export']));
 });
 
+test('shows only income or only expenses', async () => {
+  await open();
+  await press('Income Rs 0');
+  expect(texts()).toEqual(
+    expect.arrayContaining(['Only income', 'No income for these dates.']),
+  );
+  await press('Show all');
+  expect(texts()).toContain('−120');
+  await press('Expense Rs 120');
+  expect(texts()).toEqual(expect.arrayContaining(['Only expenses', '−120']));
+});
+
+test('a category opens the payments inside it', async () => {
+  await open();
+  await press('Insights');
+  await press('100% of spending');
+  expect(texts()).toEqual(
+    expect.arrayContaining(['Set a budget', 'Today, Nabil Bank', '−120']),
+  );
+});
+
+test('an account in Insights opens its transactions', async () => {
+  await open();
+  await press('Insights');
+  await press('Nabil Bank');
+  expect(texts()).toEqual(
+    expect.arrayContaining(['Transactions', 'Nabil Bank', '−120']),
+  );
+  expect(texts()).not.toContain('All dates');
+});
+
 test('adds a transaction by hand', async () => {
   await open();
   await press('Add a transaction');
   for (const key of ['4', '5', '0']) {
     await press(key);
   }
-  await press('Save');
+  await press('Save expense');
   expect(texts()).toEqual(
-    expect.arrayContaining(['Cash spend', 'Cash, added by you', '570']),
+    expect.arrayContaining(['−450', 'Cash', '570', '−570']),
   );
 });
 

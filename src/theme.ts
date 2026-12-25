@@ -24,12 +24,21 @@ export interface Palette {
   accent: string;
   onAccent: string;
   accentSoft: string;
+  /** Behind the icon of the open tab. */
+  tabOn: string;
   /** The raised part of a segmented control. */
   pill: string;
   onPill: string;
+  onPillExpense: string;
+  onPillReceived: string;
   scrim: string;
+  /** Money out. Amounts stay in ink; this is for icons, signs and bars. */
+  expense: string;
+  expenseBar: string;
+  expenseTile: string;
+  /** Money in. */
   received: string;
-  spentBar: string;
+  receivedTile: string;
   receivedBar: string;
   barOff: string;
   barFuture: string;
@@ -60,11 +69,17 @@ export const LIGHT: Palette = {
   accent: '#241C19',
   onAccent: '#FFF8F2',
   accentSoft: 'rgba(70,45,30,0.11)',
+  tabOn: 'rgba(33,27,25,0.12)',
   pill: '#FFFFFF',
   onPill: '#211A17',
+  onPillExpense: '#9E3A1A',
+  onPillReceived: '#06624F',
   scrim: 'rgba(48,32,24,0.42)',
+  expense: '#9E3A1A',
+  expenseBar: '#D9653E',
+  expenseTile: 'rgba(219,106,68,0.18)',
   received: '#06624F',
-  spentBar: '#2E2521',
+  receivedTile: 'rgba(6,98,79,0.14)',
   receivedBar: '#0F8F78',
   barOff: 'rgba(33,26,23,0.22)',
   barFuture: 'rgba(33,26,23,0.12)',
@@ -95,11 +110,17 @@ export const DARK: Palette = {
   accent: '#F7EFE9',
   onAccent: '#211A17',
   accentSoft: 'rgba(255,255,255,0.15)',
+  tabOn: 'rgba(255,240,234,0.24)',
   pill: '#F7EFE9',
   onPill: '#211A17',
+  onPillExpense: '#9E3A1A',
+  onPillReceived: '#06624F',
   scrim: 'rgba(0,0,0,0.60)',
+  expense: '#FFB79D',
+  expenseBar: '#FF9A78',
+  expenseTile: 'rgba(255,138,101,0.24)',
   received: '#8BEBD3',
-  spentBar: '#EDE4DE',
+  receivedTile: 'rgba(110,235,205,0.20)',
   receivedBar: '#35B79C',
   barOff: 'rgba(255,255,255,0.28)',
   barFuture: 'rgba(255,255,255,0.14)',

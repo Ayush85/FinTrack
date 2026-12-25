@@ -185,7 +185,7 @@ const FinTrack: React.FC = () => {
     problem === 'sms-off' ? (
       <Notice
         title="SMS is off"
-        text="New spending won't show up"
+        text="New transactions won't show up"
         action="Turn on"
         onPress={turnOnSms}
       />
@@ -217,6 +217,12 @@ const FinTrack: React.FC = () => {
   if (tab === 'Insights') {
     body = (
       <InsightsView
+        transactions={allTransactions}
+        onPressItem={openForm}
+        onShowOnly={only => {
+          filters.showOnly(only);
+          setTab('Transactions');
+        }}
         budgets={budgets}
         accounts={accounts}
         trend={trend}
