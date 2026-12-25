@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Transaction} from '../types';
 import {TransactionCategory, TransactionType} from '../constants';
-import {CASH_ACCOUNT, enrich} from './enrich';
+import {CASH_ACCOUNT, enrich, isNotAName} from './enrich';
 
 /**
  * What the user adds or changes on the phone: manual entries, edits to SMS transactions,
@@ -119,7 +119,12 @@ export const applyUserData = (
         type: edit.type ?? txn.type,
         amount: edit.amount ?? txn.amount,
         note: edit.note,
-        merchant: edit.merchant || base.merchant,
+        // An edit saved while the row showed a wrong name such as "Npr" kept that name;
+        // the user did not choose it, so the fresh name wins.
+        merchant:
+          edit.merchant && !isNotAName(edit.merchant)
+            ? edit.merchant
+            : base.merchant,
       });
     }
   }

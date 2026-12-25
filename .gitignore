@@ -128,3 +128,4 @@ key.properties
 ml/data/
 *sms-export*.csv
 *labelled*.csv
+FinTrack-labelling.apk

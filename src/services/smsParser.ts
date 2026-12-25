@@ -14,13 +14,16 @@ import {
 const PERSONAL_NUMBER = /^\+?\d[\d ()-]{6,}$/;
 const OTP = /\botp\b|one[- ]time (?:password|pin|code)|verification code|security code/i;
 
-const CURRENCY_AMOUNT = /(?:NPR|Rs\.?|INR|रु\.?)\s*([\d,]+(?:\.\d{1,2})?)/gi;
+const CURRENCY_AMOUNT = /(?:NPR|Rs\.?|रु\.?)\s*([\d,]+(?:\.\d{1,2})?)/gi;
 const BALANCE_CONTEXT = /(?:bal(?:ance)?|avl|available)\W*$/i;
 const OTHER_AMOUNT_PATTERNS = [
   /Amount\s*[:]?\s*([\d,]+(?:\.\d{1,2})?)/i,
   /\bof\s*([\d,]+\.\d{2})/i,
 ];
 const FALLBACK_AMOUNT = /([\d,]+\.\d{2})/;
+/** An amount in another currency. INR counts as foreign: the app works in Nepali rupees. */
+const FOREIGN_AMOUNT =
+  /(?:\b(?:USD|EUR|GBP|SGD|AUD|CAD|JPY|CNY|AED|QAR|SAR|MYR|THB|HKD|CHF|KRW|INR)\b|\$|€|£)\s*[\d,]+(?:\.\d{1,2})?/i;
 
 type Label =
   | 'wallet_load'
@@ -52,6 +55,7 @@ const toNumber = (raw: string): number | null => {
  * ("Avl Bal NPR 5,000.00") are skipped.
  */
 export const extractAmount = (text: string): number | null => {
+  const foreign = FOREIGN_AMOUNT.exec(text);
   for (const m of text.matchAll(CURRENCY_AMOUNT)) {
     const before = text.slice(Math.max(0, (m.index ?? 0) - 20), m.index);
     if (BALANCE_CONTEXT.test(before)) {
@@ -61,6 +65,10 @@ export const extractAmount = (text: string): number | null => {
     if (n !== null) {
       return n;
     }
+  }
+  if (foreign) {
+    // A foreign charge with no rupee amount: never count it as rupees.
+    return null;
   }
   for (const p of OTHER_AMOUNT_PATTERNS) {
     const m = text.match(p);
@@ -94,36 +102,78 @@ export const detectPlatform = (body: string, address: string): string => {
   return '';
 };
 
+/** Failed or declined attempts: no money moved. */
+const FAILED =
+  /\b(?:failed|declined|unsuccessful|could not be (?:processed|completed)|insufficient (?:balance|fund))/;
+/** Offers, ads and reminders. */
+const PROMO =
+  /\b(?:offer|t&c|hurry|refer(?:ral)?|valid (?:till|until)|cashback up to|discount|win|apply now|shop now|sale|download)\b|\d+% (?:off|cashback)|\bflat rs/;
+const REMINDER = /\bis due\b|\bdue (?:date|on)\b|please (?:pay|maintain)|\breminder\b/;
+/** Words that show money actually moved, which outweigh promo or reminder words. */
+const DONE = /\bhas been\b|\b(?:is|was) (?:debited|credited)\b|\bsuccessful(?:ly)?\b/;
+
+/** True when the SMS is not a transaction even though it mentions an amount. */
+export const isNotTransaction = (tl: string): boolean =>
+  FAILED.test(tl) || ((PROMO.test(tl) || REMINDER.test(tl)) && !DONE.test(tl));
+
+/** Money back from a payment. "Refund policy" alone is not a refund. */
+const REFUND = /\brefund(?:ed)?\b(?! (?:policy|terms))|\breversed\b|\breversal\b/;
+
+const LABEL_RULES: Array<[RegExp, Label]> = [
+  // Money back from a payment.
+  [REFUND, 'payment'],
+  [
+    /wallet load|load wallet|load for|(?:esewa|khalti|ime ?pay|wallet) load|loaded (?:to|in(?:to)?) (?:your )?(?:\w+ )?wallet/,
+    'wallet_load',
+  ],
+  [/top ?-?up|prepaid|recharg/, 'prepaid_topup'],
+  [
+    /fund transfer|transferred|debited\b(?:[^.]|\.\d)*\band credited\b|\bsent to\b|\breceived\b(?:[^.]|\.\d)*\bfrom\b|\bft\b|connect ?ips|\bips\b|credited\b(?:[^.]|\.\d)*\bfrom (?!your\b)/,
+    'fund_transfer',
+  ],
+  [
+    /ecom|\bpos\b|purchase|\bpur\b|\bpaid\b|payment|\bused for\b|\bspent\b|\bqr\b|\bemi\b|install?ment|premium|\bbill\b|(?:debited|\bdr\b|\btxn\b)(?:[^.]|\.\d)*\bat (?!(?:\w+ ){0,3}atm\b)/,
+    'payment',
+  ],
+  [/withdrawn|withdrawal|\batm\b|cash wd|debited|\bdr\b/, 'bank_withdrawal'],
+  [/deposited|credited|\bcr\b|\breceived\b/, 'bank_deposit'],
+];
+
 const detectLabel = (tl: string): Label | null => {
-  if (/wallet load|load wallet|load for|loaded (?:to|in(?:to)?) (?:your )?wallet/.test(tl)) {
-    return 'wallet_load';
-  }
-  if (/fund transfer|to a\/c/.test(tl)) {
-    return 'fund_transfer';
-  }
-  if (/top ?-?up|prepaid|recharge/.test(tl)) {
-    return 'prepaid_topup';
-  }
-  if (/withdrawn|atm wdl|cash wd|debited/.test(tl)) {
-    return 'bank_withdrawal';
-  }
-  if (/deposited|credited/.test(tl)) {
-    return 'bank_deposit';
-  }
-  if (/ecom pur|payment successful|payment to|paid to|purchase/.test(tl)) {
-    return 'payment';
+  for (const [re, label] of LABEL_RULES) {
+    if (re.test(tl)) {
+      return label;
+    }
   }
   return null;
 };
 
+const DEBIT_CUES =
+  /debited|withdrawn|\bdr\b|\bpaid\b|payment|purchase|\bpur\b|\bpos\b|\bsent to\b|transferred (?:to|from your)|\bused for\b|\bspent\b/;
+const CREDIT_CUES = /credited|deposited|received|\brefund(?:ed)?\b(?! (?:policy|terms))|reversed|reversal|\bcr\b/;
+
+const firstIndex = (re: RegExp, tl: string): number => {
+  const m = re.exec(tl);
+  return m ? m.index : Infinity;
+};
+
+/**
+ * Money out or in. When an SMS has words for both ("debited from your A/c and credited to
+ * A/c 9876", "received payment of Rs 500"), the first one is the account holder's side.
+ */
 const detectType = (label: Label, tl: string): TransactionType => {
   if (label === 'prepaid_topup') {
     return TRANSACTION_TYPES.RECHARGE;
   }
-  if (/debited|withdrawn|\bdr\b|paid to|payment to|purchase/.test(tl)) {
+  if (label === 'payment' && REFUND.test(tl)) {
+    return TRANSACTION_TYPES.CREDIT;
+  }
+  const debitAt = firstIndex(DEBIT_CUES, tl);
+  const creditAt = firstIndex(CREDIT_CUES, tl);
+  if (debitAt < creditAt) {
     return TRANSACTION_TYPES.DEBIT;
   }
-  if (label === 'bank_deposit' || /credited|deposited|received|refund(?:ed)?\b|\bcr\b/.test(tl)) {
+  if (creditAt < debitAt || label === 'bank_deposit') {
     return TRANSACTION_TYPES.CREDIT;
   }
   return TRANSACTION_TYPES.DEBIT;
@@ -149,6 +199,9 @@ export const parseMessage = (msg: SMSMessage): Transaction | null => {
   }
 
   const tl = body.toLowerCase();
+  if (isNotTransaction(tl)) {
+    return null;
+  }
   const platform = detectPlatform(body, address);
   const amount = extractAmount(body);
   if (amount === null) {

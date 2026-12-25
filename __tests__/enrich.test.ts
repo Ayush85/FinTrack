@@ -31,6 +31,13 @@ describe('merchant and account', () => {
       'Nepal Telecom',
     ],
     [
+      'Your A/C XXXX1234 has been debited by NPR 2,460.00 on 19/12/2026. Avl Bal NPR 9,000.00',
+      'Nabil',
+      'NABIL',
+      '',
+      'Nabil Bank ••1234',
+    ],
+    [
       'Rs 450.00 paid to HIMALAYAN JAVA COFFEE via eSewa on 12/12',
       'Esewa',
       'eSewa',
@@ -48,11 +55,11 @@ describe('merchant and account', () => {
       'Rs 2,000.00 has been withdrawn from your A/c 001xxx4321',
       '',
       'GLOBALIME',
-      'GLOBALIME',
+      '',
       'GLOBALIME ••4321',
     ],
   ])('%s', (body, platform, address, merchant, account) => {
-    expect(extractMerchant(body, platform, address)).toBe(merchant);
+    expect(extractMerchant(body, platform)).toBe(merchant);
     expect(extractAccount(body, platform, address)).toBe(account);
   });
 });

@@ -146,6 +146,15 @@ describe('merchant, account and budgets', () => {
     expect(applyUserData([original], d)[0].merchant).toBe('Daraz Mall');
   });
 
+  it('replaces a wrong "Npr" name saved with an edit, but keeps the edit', () => {
+    const original = sms('n', 19, {
+      message: 'Your A/C XXXX1234 has been debited by NPR 2,460.00 on 19/12/2026.',
+      platform: 'Nabil',
+    });
+    const d = editSms(EMPTY_USER_DATA, original, {merchant: 'Npr', note: 'rent'});
+    expect(applyUserData([original], d)[0]).toMatchObject({merchant: '', note: 'rent'});
+  });
+
   it('puts manual entries in Cash unless told otherwise', () => {
     const d = addManual(EMPTY_USER_DATA, {
       type: 'Debit',

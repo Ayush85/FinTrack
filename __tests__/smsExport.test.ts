@@ -1,4 +1,5 @@
 import {buildExportRows, scrubBody, toCsv} from '../src/services/smsExport';
+import {parseMessage} from '../src/services/smsParser';
 import {SMSMessage} from '../src/types';
 
 const at = (body: string, address = 'NABIL_ALERT', date = Date.UTC(2026, 11, 20)): SMSMessage => ({
@@ -31,7 +32,7 @@ describe('scrubBody', () => {
 });
 
 describe('buildExportRows', () => {
-  it('drops personal senders and OTPs and pre-fills rule results', () => {
+  it('drops personal senders and OTPs and pre-fills answers from the rules', () => {
     const rows = buildExportRows([
       at('Your A/c XXXX1234 has been debited by NPR 1,250.00'),
       at('Hi, are we meeting today?', '+9779801234567'),
@@ -40,15 +41,35 @@ describe('buildExportRows', () => {
     ]);
     expect(rows).toHaveLength(2);
     const debit = rows.find(r => r.body.includes('debited'));
-    expect(debit).toMatchObject({ruleCategory: 'Withdrawal', ruleType: 'Debit', ruleAmount: '1250'});
+    expect(debit).toMatchObject({
+      label: 'Withdrawal',
+      type: 'Debit',
+      amount: '1250',
+      labelledBy: 'rules',
+      ruleCategory: 'Withdrawal',
+    });
     expect(debit?.date).toBe('2026-12-20');
-    expect(rows.find(r => r.sender === 'DARAZ')?.ruleCategory).toBe('Not a transaction');
+    expect(rows.find(r => r.sender === 'DARAZ')?.label).toBe('Not a transaction');
+  });
+
+  it('uses the edits made in the app and puts disagreements first', () => {
+    const msgs = [
+      at('Rs 1.00 credited', 'BANK', 2),
+      at('Your A/c XXXX1234 has been debited by NPR 500.00', 'BANK', 1),
+    ];
+    const id = parseMessage(msgs[1])?.id ?? '';
+    const rows = buildExportRows(msgs, {
+      classify: text => ({label: text.includes('credited') ? 'Payment' : 'Withdrawal', confidence: 0.9}),
+      edits: {[id]: {label: 'Payment'}},
+    });
+    expect(rows[0]).toMatchObject({check: 'yes', label: 'Deposit', modelLabel: 'Payment'});
+    expect(rows[1]).toMatchObject({check: '', label: 'Payment', type: 'Debit', labelledBy: 'you'});
   });
 
   it('keeps the newest rows up to the limit', () => {
     const rows = buildExportRows(
       [at('Rs 1.00 credited', 'BANK', 1), at('Rs 2.00 credited', 'BANK', 2)],
-      1,
+      {limit: 1},
     );
     expect(rows.map(r => r.body)).toEqual(['Rs 2.00 credited']);
   });
@@ -56,16 +77,10 @@ describe('buildExportRows', () => {
 
 describe('toCsv', () => {
   it('quotes cells with commas and quotes', () => {
-    const csv = toCsv([
-      {
-        sender: 'BANK',
-        date: '2026-12-20',
-        body: 'NPR 1,250.00 "paid"',
-        ruleCategory: 'Payment',
-        ruleType: 'Debit',
-        ruleAmount: '1250',
-      },
-    ]);
-    expect(csv.split('\n')[1]).toBe('BANK,2026-12-20,"NPR 1,250.00 ""paid""",Payment,Debit,1250,,,');
+    const [row] = buildExportRows([at('NPR 1,250.00 "paid" to SHOP')]);
+    const line = toCsv([row]).split('\n')[1];
+    expect(line).toBe(
+      ',NABIL_ALERT,2026-12-20,"NPR 1,250.00 ""paid"" to SHOP",Payment,Debit,1250,rules,Payment,Debit,1250,,',
+    );
   });
 });
