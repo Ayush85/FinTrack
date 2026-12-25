@@ -51,8 +51,7 @@ const DayCard = React.memo<{
     />
     {group.items.map((t, i) => {
       const out = isOutflow(t);
-      // No merchant in the SMS: show what kind of transaction it is.
-      const name = t.merchant || t.category;
+      const name = t.merchant || t.address;
       return (
         <Row
           key={t.id}
