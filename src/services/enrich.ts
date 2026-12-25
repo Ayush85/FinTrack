@@ -36,6 +36,14 @@ const PLATFORM_NAMES: Record<string, string> = {
 const STOP =
   /\s(?:on|via|ref|reference|avl|available|bal|balance|dated|date|for|from|with|is|has|txn|transaction|thank|rs|npr|inr)\b|\sa\/c\b|[.,;:()|]|\s\d/i;
 
+/** Words that are never a merchant: currency codes and generic SMS words. */
+const NOT_A_NAME =
+  /^(?:npr|nrs|rs|inr|usd|eur|gbp|sgd|aud|cad|jpy|cny|aed|qar|sar|myr|thb|hkd|chf|krw|dear|customer|sir|madam|user|you|your|self|the|a|an|a\/c|ac|acct|account|card|debit|credit|mobile|amount|txn|transaction)$/i;
+
+/** True when a name is a currency code or a generic word, e.g. "Npr" from "by NPR 2,460". */
+export const isNotAName = (name: string): boolean =>
+  NOT_A_NAME.test(name.trim().split(/\s+/)[0] ?? '');
+
 const titleCase = (s: string) =>
   s
     .toLowerCase()
@@ -50,10 +58,7 @@ const cleanName = (raw: string): string | null => {
     .replace(/[^A-Za-z0-9 &'-]/g, '')
     .trim();
   const words = cut.split(/\s+/).filter(Boolean).slice(0, 3);
-  if (
-    words.length === 0 ||
-    /^(?:your|you|a|an|the|a\/c|ac|account)$/i.test(words[0])
-  ) {
+  if (words.length === 0 || isNotAName(words[0])) {
     return null;
   }
   const name = words.join(' ');
@@ -67,12 +72,11 @@ const CONTEXT_PATTERNS = [
   /\bfrom\s+([A-Za-z][^\n]{1,40})/i,
 ];
 
-/** A readable merchant name, or the bank/wallet name when the text names nobody. */
-export const extractMerchant = (
-  body: string,
-  platform: string,
-  address: string,
-): string => {
+/**
+ * A readable merchant or counterparty name, or '' when the SMS names nobody. The bank or
+ * wallet is in the account field, so it is not repeated here.
+ */
+export const extractMerchant = (body: string, platform = ''): string => {
   for (const [re, name] of KNOWN_MERCHANTS) {
     if (re.test(body)) {
       return name;
@@ -85,7 +89,8 @@ export const extractMerchant = (
       return name;
     }
   }
-  return PLATFORM_NAMES[platform] ?? (address || 'Unknown');
+  // A telecom's own SMS is about the telecom.
+  return platform === 'NT' ? PLATFORM_NAMES.NT : '';
 };
 
 const ACCOUNT_DIGITS =
@@ -107,7 +112,9 @@ export const CASH_ACCOUNT = 'Cash';
 export const enrich = (txn: Transaction): Transaction => ({
   ...txn,
   merchant:
-    txn.merchant ?? extractMerchant(txn.message, txn.platform, txn.address),
+    txn.merchant && !isNotAName(txn.merchant)
+      ? txn.merchant
+      : extractMerchant(txn.message, txn.platform),
   account:
     txn.account ?? extractAccount(txn.message, txn.platform, txn.address),
 });

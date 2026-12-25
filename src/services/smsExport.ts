@@ -3,14 +3,15 @@ import {isPersonalNumber, parseMessage} from './smsParser';
 
 /**
  * Builds a labelling sheet from bank and wallet SMS, for training the on-device classifier.
- * Debug builds only: the export button is hidden in release builds, and nothing is sent
- * anywhere unless the user picks a destination in the share sheet.
+ * Only debug builds and the labelling test build show the export button; Play builds don't.
+ * Nothing is sent anywhere unless the user picks a destination in the share sheet.
  */
 
+const NOT_A_TRANSACTION = 'Not a transaction';
 const OTP = /\botp\b|one[- ]time (?:password|pin|code)|verification code|security code/i;
 
-/** Most rows a single share can carry; Android rejects very large share intents. */
-export const EXPORT_ROW_LIMIT = 1500;
+/** Newest messages exported at most. */
+export const EXPORT_ROW_LIMIT = 3000;
 
 const SCRUBBERS: Array<[RegExp, string]> = [
   // Email addresses.
@@ -38,9 +39,34 @@ export interface ExportRow {
   sender: string;
   date: string;
   body: string;
+  /** Pre-filled answer: your own edit in the app if there is one, else the rules. */
+  label: string;
+  type: string;
+  amount: string;
+  /** Who filled label, type and amount: "you" (an edit in the app) or "rules". */
+  labelledBy: 'you' | 'rules';
   ruleCategory: string;
   ruleType: string;
   ruleAmount: string;
+  /** The small classifier's guess, when a model is given. */
+  modelLabel: string;
+  modelConfidence: string;
+  /** "yes" when the row most needs a look: the rules and the classifier disagree. */
+  check: 'yes' | '';
+}
+
+/** What the user changed in the app for an SMS, by transaction id. */
+export interface ExportEdit {
+  label?: string;
+  type?: string;
+  amount?: number;
+}
+
+export interface ExportOptions {
+  limit?: number;
+  /** Returns the classifier's label and confidence for a text. */
+  classify?: (text: string) => {label: string; confidence: number};
+  edits?: Record<string, ExportEdit>;
 }
 
 /** True for messages worth labelling: from a bank, wallet or service sender, and not an OTP. */
@@ -55,45 +81,88 @@ const dayOf = (value: SMSMessage['date']): string => {
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 };
 
-/** Newest first, capped at EXPORT_ROW_LIMIT. Rule results are included so labelling starts pre-filled. */
-export const buildExportRows = (messages: SMSMessage[], limit = EXPORT_ROW_LIMIT): ExportRow[] =>
-  messages
+/**
+ * The newest bank and wallet SMS, capped at the limit, with answers pre-filled so a person only
+ * fixes the wrong ones. Rows marked check come first.
+ */
+export const buildExportRows = (
+  messages: SMSMessage[],
+  {limit = EXPORT_ROW_LIMIT, classify, edits = {}}: ExportOptions = {},
+): ExportRow[] => {
+  const rows = messages
     .filter(isExportable)
     .sort((a, b) => Number(b.date ?? 0) - Number(a.date ?? 0))
     .slice(0, limit)
-    .map(msg => {
+    .map((msg): ExportRow => {
       const txn = parseMessage(msg);
+      const ruleCategory = txn ? txn.category : NOT_A_TRANSACTION;
+      const ruleType = txn ? txn.type : '';
+      const ruleAmount = txn ? String(txn.amount) : '';
+      const edit = txn ? edits[txn.id] : undefined;
+      const guess = classify?.(msg.body);
       return {
         sender: (msg.address ?? '').trim(),
         date: dayOf(msg.date),
         body: scrubBody(msg.body),
-        ruleCategory: txn ? txn.category : 'Not a transaction',
-        ruleType: txn ? txn.type : '',
-        ruleAmount: txn ? String(txn.amount) : '',
+        label: edit?.label ?? ruleCategory,
+        type: edit?.label === NOT_A_TRANSACTION ? '' : edit?.type ?? ruleType,
+        amount:
+          edit?.label === NOT_A_TRANSACTION
+            ? ''
+            : edit?.amount !== undefined
+            ? String(edit.amount)
+            : ruleAmount,
+        labelledBy: edit ? 'you' : 'rules',
+        ruleCategory,
+        ruleType,
+        ruleAmount,
+        modelLabel: guess?.label ?? '',
+        modelConfidence: guess ? guess.confidence.toFixed(2) : '',
+        check: !edit && guess && guess.label !== ruleCategory ? 'yes' : '',
       };
     });
+  return [...rows.filter(r => r.check), ...rows.filter(r => !r.check)];
+};
 
 const csvCell = (value: string): string =>
   /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 export const EXPORT_HEADER = [
+  'check',
   'sender',
   'date',
   'body',
-  'rule_category',
-  'rule_type',
-  'rule_amount',
   'label',
   'type',
   'amount',
+  'labelled_by',
+  'rule_category',
+  'rule_type',
+  'rule_amount',
+  'model_label',
+  'model_confidence',
 ];
 
-/** CSV with empty label, type and amount columns for a person to fill in. */
+/** CSV ready for a spreadsheet: fix label, type or amount where they are wrong. */
 export const toCsv = (rows: ExportRow[]): string =>
   [
     EXPORT_HEADER.join(','),
     ...rows.map(r =>
-      [r.sender, r.date, r.body, r.ruleCategory, r.ruleType, r.ruleAmount, '', '', '']
+      [
+        r.check,
+        r.sender,
+        r.date,
+        r.body,
+        r.label,
+        r.type,
+        r.amount,
+        r.labelledBy,
+        r.ruleCategory,
+        r.ruleType,
+        r.ruleAmount,
+        r.modelLabel,
+        r.modelConfidence,
+      ]
         .map(csvCell)
         .join(','),
     ),

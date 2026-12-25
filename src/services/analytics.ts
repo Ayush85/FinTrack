@@ -125,7 +125,7 @@ const median = (xs: number[]) => {
 export const detectRecurring = (transactions: Transaction[]): Recurring[] => {
   const byMerchant = new Map<string, Transaction[]>();
   for (const t of transactions) {
-    const key = (t.merchant ?? t.address).trim().toLowerCase();
+    const key = (t.merchant || t.account || t.address).trim().toLowerCase();
     if (isOutflow(t) && key) {
       byMerchant.set(key, [...(byMerchant.get(key) ?? []), t]);
     }
@@ -154,7 +154,10 @@ export const detectRecurring = (transactions: Transaction[]): Recurring[] => {
     }
     const last = similar[similar.length - 1].date;
     out.push({
-      merchant: similar[similar.length - 1].merchant ?? similar[0].address,
+      merchant:
+        similar[similar.length - 1].merchant ||
+        similar[0].account ||
+        similar[0].address,
       amount: Math.round(median(similar.map(t => t.amount)) * 100) / 100,
       cadence: cadence.name,
       count: similar.length,

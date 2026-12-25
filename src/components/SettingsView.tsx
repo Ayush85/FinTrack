@@ -4,6 +4,7 @@ import {useSettings, useThemedStyles} from '../state/settings';
 import {Palette, SPACE, ThemeMode} from '../theme';
 import {authenticate, isAppLockAvailable} from '../services/appLock';
 import {DebugSmsExport} from './DebugSmsExport';
+import {LABELLING_BUILD} from '../buildFlags';
 import {Button} from './ui/Button';
 import {Card, CardHeader} from './ui/Card';
 import {Icon} from './ui/Icon';
@@ -162,7 +163,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             right={<Icon name="right" size={16} color="soft" />}
           />
         </Card>
-        {__DEV__ && <DebugSmsExport />}
+        {(__DEV__ || LABELLING_BUILD) && <DebugSmsExport />}
       </ScrollView>
 
       <Sheet visible={panel === 'export'} title="Export" onClose={closePanel}>
