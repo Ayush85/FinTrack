@@ -2,7 +2,7 @@ import React from 'react';
 import {StatusBar} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import FinTrack from './src/screens/FinTrack';
-import {GradientBackground, LockScreen} from './src/components';
+import {Backdrop, LockScreen} from './src/components';
 import {SettingsProvider, useSettings, useTheme} from './src/state/settings';
 import {UserDataProvider} from './src/state/userData';
 import {useAppLock} from './src/hooks';
@@ -15,11 +15,11 @@ const Root: React.FC = () => {
     <>
       <StatusBar barStyle={colors.isDark ? 'light-content' : 'dark-content'} />
       {!loaded ? (
-        <GradientBackground>{null}</GradientBackground>
+        <Backdrop />
       ) : locked ? (
-        <GradientBackground>
+        <Backdrop>
           <LockScreen onUnlock={unlock} />
-        </GradientBackground>
+        </Backdrop>
       ) : (
         <FinTrack />
       )}

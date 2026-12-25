@@ -1,20 +1,32 @@
 import React from 'react';
-import {Pressable, StyleSheet, Text} from 'react-native';
+import {Pressable, StyleProp, StyleSheet, ViewStyle} from 'react-native';
 import {useThemedStyles} from '../../state/settings';
-import {Palette} from '../../theme';
+import {Palette, RADIUS} from '../../theme';
+import {Icon, IconName} from './Icon';
+import {ColorName, Txt} from './Txt';
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'plain' | 'danger';
+  /** `glass` is a second button beside others, `text` a quiet one under the main button. */
+  kind?: 'primary' | 'glass' | 'text' | 'danger';
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
+
+const TEXT_COLOR: Record<NonNullable<ButtonProps['kind']>, ColorName> = {
+  primary: 'onAccent',
+  glass: 'ink',
+  text: 'ink',
+  danger: 'danger',
+};
 
 export const Button: React.FC<ButtonProps> = ({
   label,
   onPress,
   kind = 'primary',
   disabled,
+  style,
 }) => {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -23,15 +35,56 @@ export const Button: React.FC<ButtonProps> = ({
       accessibilityState={{disabled: !!disabled}}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.base, styles[kind], disabled && styles.disabled]}>
-      <Text
-        style={[
-          styles.text,
-          kind === 'plain' && styles.plainText,
-          kind === 'danger' && styles.dangerText,
-        ]}>
+      style={({pressed}) => [
+        styles.base,
+        kind === 'primary' && styles.primary,
+        kind === 'glass' && styles.glass,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+        style,
+      ]}>
+      <Txt
+        size={kind === 'primary' ? 16 : kind === 'glass' ? 14 : 15}
+        weight={kind === 'primary' ? 700 : 600}
+        color={TEXT_COLOR[kind]}
+        numberOfLines={1}>
         {label}
-      </Text>
+      </Txt>
+    </Pressable>
+  );
+};
+
+interface IconButtonProps {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}
+
+/** A plain icon in a 44 dp touch area, for the title row. */
+export const IconButton: React.FC<IconButtonProps> = ({
+  icon,
+  label,
+  onPress,
+  disabled,
+  style,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{disabled: !!disabled}}
+      disabled={disabled}
+      onPress={onPress}
+      style={({pressed}) => [
+        styles.icon,
+        disabled && styles.disabled,
+        pressed && styles.pressed,
+        style,
+      ]}>
+      <Icon name={icon} size={20} />
     </Pressable>
   );
 };
@@ -39,17 +92,20 @@ export const Button: React.FC<ButtonProps> = ({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     base: {
-      borderRadius: 22,
-      paddingHorizontal: 20,
-      paddingVertical: 12,
+      minHeight: 44,
+      flexDirection: 'row',
       alignItems: 'center',
-      marginVertical: 6,
+      justifyContent: 'center',
+      borderRadius: RADIUS.control,
+      paddingHorizontal: 8,
     },
-    primary: {backgroundColor: c.activeTab},
-    plain: {backgroundColor: c.input},
-    danger: {backgroundColor: c.input},
-    disabled: {opacity: 0.5},
-    text: {color: c.onAccent, fontWeight: '600', fontSize: 15},
-    plainText: {color: c.text},
-    dangerText: {color: c.debit},
+    primary: {minHeight: 52, backgroundColor: c.accent},
+    glass: {
+      backgroundColor: c.control,
+      borderWidth: 1,
+      borderColor: c.edge,
+    },
+    icon: {width: 44, height: 44, alignItems: 'center', justifyContent: 'center'},
+    disabled: {opacity: 0.35},
+    pressed: {opacity: 0.7},
   });

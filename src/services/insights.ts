@@ -83,3 +83,32 @@ export const accountSummaries = (
     (a, b) => b.spent + b.received - (a.spent + a.received),
   );
 };
+
+export interface Allowance {
+  /** Left of the All spending budget. Below 0 when it is used up. */
+  left: number;
+  /** Days after today in this month, at least 1. */
+  days: number;
+  perDay: number;
+  /** Share of the month that has passed, 0 to 1. */
+  passed: number;
+  onPace: boolean;
+}
+
+/** What is left to spend each day this month under the All spending budget. */
+export const dailyAllowance = (
+  budget: BudgetProgress,
+  now: Date = new Date(),
+): Allowance => {
+  const length = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const left = budget.limit - budget.spent;
+  const days = Math.max(1, length - now.getDate());
+  const passed = now.getDate() / length;
+  return {
+    left,
+    days,
+    perDay: Math.max(0, Math.floor(left / days)),
+    passed,
+    onPace: budget.ratio <= passed,
+  };
+};

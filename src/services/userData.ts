@@ -92,7 +92,10 @@ const manualToTransaction = (m: StoredManual): Transaction => ({
   platform: 'Manual',
   date: new Date(m.date),
   source: 'manual',
-  merchant: m.merchant || m.note || 'Cash spend',
+  merchant:
+    m.merchant ||
+    m.note ||
+    (m.type === 'Credit' ? 'Cash received' : 'Cash spend'),
   account: m.account || CASH_ACCOUNT,
 });
 
