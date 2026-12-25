@@ -35,19 +35,23 @@ The model ships only if, on SMS from senders it never saw in training:
 | Type correct on transactions | 0.98 or higher |
 | Better than the rules | on every measure above |
 
-## Export 200 SMS (debug build only)
+## Export SMS from the phone
 
-1. Connect the phone with USB debugging on, then run `npm start` and `npm run android`.
-2. On the home screen, tap **Export SMS for labelling (debug)**. Release builds don't have it.
-3. Choose where to save the CSV in the share sheet, for example Drive or Files.
-4. Open it in Google Sheets. Check a few rows for names or numbers the masking missed, and
-   delete any you'd rather not keep.
-5. Label 200 rows (a mix of senders), then download as CSV into `ml/data/labelled.csv`.
+Use the labelling test APK ("FinTrack Labels"): it installs next to FinTrack and has
+**Export SMS for labelling** at the bottom of Settings. No laptop build needed. To build it
+yourself: `npm ci`, then `scripts/build-labelling-apk.sh`. Debug builds have the button too.
 
-What the export does: keeps only bank, wallet and service senders (no personal numbers),
-drops OTPs, masks names, account and phone numbers, reference ids and emails, keeps amounts
-and the day, and caps at the newest 1,500 messages. The `rule_*` columns show what today's
-parser decided, so most rows only need a check.
+1. Open FinTrack Labels, allow SMS, go to Settings and tap **Export SMS for labelling**.
+2. Save the CSV, for example to Drive, and open it in Google Sheets.
+3. Rows with `check` = yes come first: the rules and the classifier disagree there. Then skim
+   the rest. Fix `label`, `type` or `amount` only where they are wrong.
+4. Delete any row with a name or number the masking missed.
+5. Download as CSV into `ml/data/labelled.csv` (ignored by git).
+
+The export pre-fills `label`, `type` and `amount` from your own edits in the app
+(`labelled_by` = you) or from the rules (`labelled_by` = rules). It keeps only bank, wallet and
+service senders (no personal numbers), drops OTPs, masks names, account and phone numbers,
+reference ids and emails, keeps amounts and the day, and takes the newest 3,000 messages.
 
 ## Score the current rules
 
@@ -57,3 +61,19 @@ node scripts/score-rules.mjs ml/data/labelled.csv
 
 It prints precision, recall and F1 per label, macro-F1, and how often the type and amount
 were right. This is the baseline the model has to beat.
+
+Rows you didn't look at still carry the rules' answer, which makes the rules look better than
+they are. Score only rows you checked.
+
+## Train the classifier
+
+```
+node --experimental-strip-types --import ./ml/register.mjs ml/train.ts ml/data/labelled.csv
+```
+
+It trains on your labelled SMS plus the made-up ones in `ml/synthetic/`, prints accuracy on
+messages it never saw, and writes `src/services/classifier/model.json` (about 40 KB). It runs
+on a laptop CPU in seconds, so no GPU or Colab is needed. Without the CSV it trains on made-up
+SMS only; that model is what the app ships now, as a second opinion in the export, and its
+accuracy numbers mean nothing for real SMS. The classifier takes over sorting only after a
+model trained on real SMS beats the rules on the targets above.

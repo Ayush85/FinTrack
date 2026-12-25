@@ -1,3 +1,4 @@
+/* eslint-disable no-bitwise -- hashing and base64 need bit operations */
 /**
  * Text features for the on-device SMS classifier: hashed word unigrams and bigrams plus
  * character trigrams, after masking digits. Pure TypeScript with no imports, so the training

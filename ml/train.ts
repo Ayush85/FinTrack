@@ -1,3 +1,5 @@
+/// <reference types="node" />
+/* eslint-disable no-bitwise -- deterministic random numbers */
 /**
  * Trains the small SMS classifier and writes src/services/classifier/model.json.
  *

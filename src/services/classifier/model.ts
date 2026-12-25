@@ -1,3 +1,4 @@
+/* eslint-disable no-bitwise -- hashing and base64 need bit operations */
 import {FEATURE_DIM, featurize} from './features';
 
 /**
@@ -26,7 +27,7 @@ const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /** Decodes base64 without atob, which older Hermes builds lack. */
 export const decodeBase64 = (s: string): Uint8Array => {
-  const clean = s.replace(/=+$/, '');
+  const clean = s.replace(/[=]+$/, '');
   const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
   let bits = 0;
   let value = 0;
