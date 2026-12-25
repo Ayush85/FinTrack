@@ -2,9 +2,8 @@ import React from 'react';
 import {Pressable, StyleSheet, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useThemedStyles} from '../state/settings';
-import {Palette} from '../theme';
+import {Palette, RADIUS} from '../theme';
 import {Icon, IconName} from './ui/Icon';
-import {Txt} from './ui/Txt';
 
 export type Tab = 'Home' | 'Transactions' | 'Insights' | 'Settings';
 
@@ -24,6 +23,7 @@ interface TabBarProps {
   alerts?: Tab[];
 }
 
+/** Icons only. The name of each tab is there for screen readers. */
 export const TabBar: React.FC<TabBarProps> = ({
   active,
   onChange,
@@ -55,6 +55,9 @@ export const TabBar: React.FC<TabBarProps> = ({
           <Pressable
             key={tab}
             accessibilityRole="tab"
+            accessibilityLabel={
+              alerts.includes(tab) ? `${tab}, needs attention` : tab
+            }
             accessibilityState={{selected}}
             onPress={() => onChange(tab)}
             style={styles.tab}>
@@ -62,21 +65,9 @@ export const TabBar: React.FC<TabBarProps> = ({
             <View
               collapsable={false}
               style={[styles.pill, selected && styles.selected]}>
-              <Icon name={icon} size={22} color={selected ? 'ink' : 'soft'} />
-              {alerts.includes(tab) ? (
-                <View style={styles.dot} accessibilityLabel="Needs attention" />
-              ) : null}
+              <Icon name={icon} size={24} color={selected ? 'ink' : 'soft'} />
+              {alerts.includes(tab) ? <View style={styles.dot} /> : null}
             </View>
-            <Txt
-              size={12}
-              weight={selected ? 700 : 500}
-              color={selected ? 'ink' : 'soft'}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.1}
-              style={styles.label}>
-              {tab}
-            </Txt>
           </Pressable>
         );
       })}
@@ -96,34 +87,34 @@ const makeStyles = (c: Palette) =>
     },
     tab: {
       flex: 1,
-      height: 64,
+      height: 56,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
     },
     addTab: {width: 64, alignItems: 'center'},
     pill: {
-      width: 48,
-      height: 28,
-      borderRadius: 14,
+      width: 56,
+      height: 40,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: 'transparent',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    selected: {backgroundColor: c.accentSoft},
-    label: {letterSpacing: -0.2},
+    selected: {backgroundColor: c.tabOn, borderColor: c.edge},
     dot: {
       position: 'absolute',
-      top: 2,
-      right: 9,
+      top: 5,
+      right: 10,
       width: 8,
       height: 8,
       borderRadius: 4,
       backgroundColor: c.warningBar,
     },
     add: {
-      width: 48,
-      height: 48,
-      borderRadius: 16,
+      width: 44,
+      height: 44,
+      borderRadius: RADIUS.control,
       backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',

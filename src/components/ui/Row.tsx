@@ -5,22 +5,37 @@ import {Palette, RADIUS} from '../../theme';
 import {Icon, IconName} from './Icon';
 import {ColorName, Txt} from './Txt';
 
-/** The 40 dp square at the start of a row: an icon or the first letter of a name. */
-export const Tile: React.FC<{
-  icon?: IconName;
-  name?: string;
-  color?: ColorName;
-}> = ({icon, name, color = 'tileInk'}) => {
+/** The 40 dp square with an icon at the start of a row. */
+export const Tile: React.FC<{icon: IconName; color?: ColorName}> = ({
+  icon,
+  color = 'tileInk',
+}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.tile}>
-      {icon ? (
-        <Icon name={icon} size={20} color={color} />
-      ) : (
-        <Txt size={17} weight={700} color={color} maxFontSizeMultiplier={1}>
-          {(name?.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()}
-        </Txt>
-      )}
+      <Icon name={icon} size={20} color={color} />
+    </View>
+  );
+};
+
+/** Money out or in: an arrow and a colour, the same wherever a transaction shows. */
+export const DirectionTile: React.FC<{out: boolean; small?: boolean}> = ({
+  out,
+  small,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View
+      style={[
+        styles.tile,
+        small && styles.smallTile,
+        out ? styles.outTile : styles.inTile,
+      ]}>
+      <Icon
+        name={out ? 'out' : 'in'}
+        size={small ? 15 : 20}
+        color={out ? 'expense' : 'received'}
+      />
     </View>
   );
 };
@@ -35,6 +50,10 @@ interface RowProps {
   first?: boolean;
   onPress?: () => void;
   hint?: string;
+  /** Read aloud in place of the texts, when they need more words. */
+  spoken?: string;
+  /** Shows that a tap opens more. */
+  chevron?: boolean;
   /** Between the title and the text under it, such as a budget bar. */
   children?: React.ReactNode;
 }
@@ -45,13 +64,23 @@ export const Row: React.FC<RowProps> = ({
   sub,
   subColor = 'soft',
   lead,
-  right,
+  right: end,
   first,
   onPress,
   hint,
+  spoken,
+  chevron,
   children,
 }) => {
   const styles = useThemedStyles(makeStyles);
+  const right = chevron ? (
+    <View style={styles.end}>
+      {end}
+      <Icon name="right" size={14} color="soft" />
+    </View>
+  ) : (
+    end
+  );
   const content = (
     <>
       {lead}
@@ -64,7 +93,11 @@ export const Row: React.FC<RowProps> = ({
         {children ? (
           <View style={styles.stack}>
             <View style={styles.between}>
-              <Txt size={16} weight={600} numberOfLines={1} style={styles.shrink}>
+              <Txt
+                size={16}
+                weight={600}
+                numberOfLines={1}
+                style={styles.shrink}>
                 {title}
               </Txt>
               {right}
@@ -95,6 +128,7 @@ export const Row: React.FC<RowProps> = ({
   return onPress ? (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={spoken}
       accessibilityHint={hint}
       onPress={onPress}
       style={({pressed}) => [styles.row, pressed && styles.pressed]}>
@@ -147,7 +181,16 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    smallTile: {width: 26, height: 26, borderRadius: 13},
+    outTile: {backgroundColor: c.expenseTile},
+    inTile: {backgroundColor: c.receivedTile},
     row: {flexDirection: 'row', alignItems: 'center', gap: 12},
+    end: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginRight: -4,
+    },
     body: {
       flex: 1,
       minHeight: 60,

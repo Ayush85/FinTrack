@@ -1,19 +1,51 @@
 import React from 'react';
-import {StyleProp, StyleSheet, TextInput, View, ViewStyle} from 'react-native';
+import {
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  TextInput,
+  View,
+  ViewStyle,
+} from 'react-native';
 import {useTheme} from '../../state/settings';
 import {FONTS} from '../../theme';
+import {formatMoney, signed} from '../../utils';
+import {Icon} from './Icon';
 import {Txt} from './Txt';
 import {useFocusOnOpen} from './useFocusOnOpen';
+
+/** An amount in a list: a minus for money out, a plus and green for money in. */
+export const SignedAmount: React.FC<{amount: number; out: boolean}> = ({
+  amount,
+  out,
+}) => (
+  <Txt size={16} weight={700} color={out ? 'ink' : 'received'}>
+    {signed(formatMoney(amount), out)}
+  </Txt>
+);
+
+const Sign: React.FC<{out: boolean}> = ({out}) => (
+  <Txt
+    size={34}
+    weight={800}
+    color={out ? 'expense' : 'received'}
+    maxFontSizeMultiplier={1}>
+    {signed('', out)}
+  </Txt>
+);
 
 /** The one large amount on a screen, such as 2,384 or the amount being typed. */
 export const BigAmount: React.FC<{
   value: string;
+  /** Shows a sign: true for money out, false for money in. */
+  out?: boolean;
   after?: string;
   center?: boolean;
   faded?: boolean;
   style?: StyleProp<ViewStyle>;
-}> = ({value, after, center, faded, style}) => (
+}> = ({value, out, after, center, faded, style}) => (
   <View style={[styles.row, center && styles.center, style]}>
+    {out === undefined ? null : <Sign out={out} />}
     <Txt size={20} weight={600} color="soft">
       Rs
     </Txt>
@@ -41,11 +73,14 @@ export const AmountInput: React.FC<{
   onChange: (text: string) => void;
   label: string;
   autoFocus?: boolean;
-}> = ({value, onChange, label, autoFocus}) => {
+  /** Shows a sign, and a pencil because the amount is already filled in. */
+  out?: boolean;
+}> = ({value, onChange, label, autoFocus, out}) => {
   const colors = useTheme();
   const ref = useFocusOnOpen(!!autoFocus);
   return (
     <View style={[styles.row, styles.center]}>
+      {out === undefined ? null : <Sign out={out} />}
       <Txt size={20} weight={600} color="soft">
         Rs
       </Txt>
@@ -64,6 +99,15 @@ export const AmountInput: React.FC<{
         underlineColorAndroid="transparent"
         style={[styles.input, {color: colors.ink}]}
       />
+      {out === undefined ? null : (
+        <Pressable
+          accessible={false}
+          hitSlop={12}
+          onPress={() => ref.current?.focus()}
+          style={styles.pen}>
+          <Icon name="pen" size={20} color="soft" />
+        </Pressable>
+      )}
     </View>
   );
 };
@@ -72,6 +116,7 @@ const styles = StyleSheet.create({
   row: {flexDirection: 'row', alignItems: 'baseline', gap: 6},
   center: {justifyContent: 'center'},
   big: {letterSpacing: -1.8, flexShrink: 1},
+  pen: {alignSelf: 'center'},
   input: {
     fontFamily: FONTS[800],
     fontSize: 48,

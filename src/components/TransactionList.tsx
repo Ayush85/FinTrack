@@ -1,11 +1,13 @@
 import React, {useCallback, useMemo} from 'react';
-import {FlatList, StyleSheet, View} from 'react-native';
+import {FlatList, Pressable, StyleSheet, View} from 'react-native';
 import {Transaction} from '../types';
-import {formatMoney, formatTotal, isOutflow} from '../utils';
+import {formatMoney, formatTotal, isOutflow, signed} from '../utils';
+import {detailOf, titleOf} from '../services/describe';
 import {DayGroup, dayLabel, groupByDay} from '../services/period';
 import {SPACE} from '../theme';
 import {Card, CardHeader} from './ui/Card';
-import {Row, Tile} from './ui/Row';
+import {SignedAmount} from './ui/Amount';
+import {DirectionTile, Row} from './ui/Row';
 import {Txt} from './ui/Txt';
 
 interface TransactionListProps {
@@ -18,14 +20,52 @@ interface TransactionListProps {
   empty: React.ReactElement;
 }
 
-/** Where the money came from or went, under the name. */
-const describe = (t: Transaction) =>
-  [
-    t.source === 'manual' ? `${t.account}, added by you` : t.account,
-    t.note !== t.merchant && t.note,
-  ]
-    .filter(Boolean)
-    .join(', ');
+/** One transaction. The arrow, its colour and the sign each say if it is money out or in. */
+export const TransactionRow: React.FC<{
+  transaction: Transaction;
+  detail: string;
+  first: boolean;
+  onPress: (txn: Transaction) => void;
+}> = ({transaction: t, detail, first, onPress}) => {
+  const out = isOutflow(t);
+  const title = titleOf(t);
+  return (
+    <Row
+      first={first}
+      lead={<DirectionTile out={out} />}
+      title={title}
+      sub={detail}
+      spoken={`${out ? 'Expense' : 'Income'}, ${title}, Rs ${formatMoney(
+        t.amount,
+      )}, ${detail}`}
+      hint="Edit this transaction"
+      onPress={() => onPress(t)}
+      chevron
+      right={<SignedAmount amount={t.amount} out={out} />}
+    />
+  );
+};
+
+/** Says that the list below is only a part, with a way back to all of it. */
+export const OnlyLine: React.FC<{what: string; onShowAll: () => void}> = ({
+  what,
+  onShowAll,
+}) => (
+  <View style={styles.only}>
+    <Txt size={16} weight={700} numberOfLines={1} style={styles.onlyText}>
+      Only {what}
+    </Txt>
+    <Pressable
+      accessibilityRole="button"
+      hitSlop={{top: 8, bottom: 8, left: 16, right: 16}}
+      onPress={onShowAll}
+      style={styles.showAll}>
+      <Txt size={14} weight={600}>
+        Show all
+      </Txt>
+    </Pressable>
+  </View>
+);
 
 const DayCard = React.memo<{
   group: DayGroup;
@@ -35,41 +75,32 @@ const DayCard = React.memo<{
     <CardHeader
       title={dayLabel(group.date)}
       right={
-        <View style={styles.totals}>
-          {group.received ? (
-            <Txt size={14} weight={600} color="received">
-              +{formatTotal(group.received)}
-            </Txt>
-          ) : null}
-          {group.spent ? (
-            <Txt size={14} color="mid">
-              {formatTotal(group.spent)}
-            </Txt>
-          ) : null}
-        </View>
+        // With one row, the total would only repeat it.
+        group.items.length > 1 ? (
+          <View style={styles.totals}>
+            {group.received ? (
+              <Txt size={14} weight={600} color="received">
+                {signed(formatTotal(group.received), false)}
+              </Txt>
+            ) : null}
+            {group.spent ? (
+              <Txt size={14} color="mid">
+                {signed(formatTotal(group.spent), true)}
+              </Txt>
+            ) : null}
+          </View>
+        ) : null
       }
     />
-    {group.items.map((t, i) => {
-      const out = isOutflow(t);
-      const name = t.merchant || t.address;
-      return (
-        <Row
-          key={t.id}
-          first={i === 0}
-          lead={<Tile name={name} />}
-          title={name}
-          sub={describe(t)}
-          onPress={() => onPressItem(t)}
-          hint="Edit this transaction"
-          right={
-            <Txt size={16} weight={700} color={out ? 'ink' : 'received'}>
-              {out ? '' : '+'}
-              {formatMoney(t.amount)}
-            </Txt>
-          }
-        />
-      );
-    })}
+    {group.items.map((t, i) => (
+      <TransactionRow
+        key={t.id}
+        transaction={t}
+        detail={detailOf(t)}
+        first={i === 0}
+        onPress={onPressItem}
+      />
+    ))}
   </Card>
 ));
 
@@ -118,4 +149,13 @@ const styles = StyleSheet.create({
   },
   header: {gap: SPACE.gap},
   totals: {flexDirection: 'row', gap: 8},
+  only: {
+    minHeight: 32,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  onlyText: {flexShrink: 1},
+  showAll: {minHeight: 32, justifyContent: 'center'},
 });

@@ -81,6 +81,9 @@ export const loadUserData = async (): Promise<UserData> => {
 export const saveUserData = (data: UserData): Promise<void> =>
   AsyncStorage.setItem(KEY, JSON.stringify(data));
 
+/** Stand-ins for the name of a manual entry that has none. */
+export const CASH_NAMES = ['Cash spend', 'Cash received'];
+
 const manualToTransaction = (m: StoredManual): Transaction => ({
   id: m.id,
   type: m.type,
@@ -92,10 +95,7 @@ const manualToTransaction = (m: StoredManual): Transaction => ({
   platform: 'Manual',
   date: new Date(m.date),
   source: 'manual',
-  merchant:
-    m.merchant ||
-    m.note ||
-    (m.type === 'Credit' ? 'Cash received' : 'Cash spend'),
+  merchant: m.merchant || m.note || CASH_NAMES[m.type === 'Credit' ? 1 : 0],
   account: m.account || CASH_ACCOUNT,
 });
 

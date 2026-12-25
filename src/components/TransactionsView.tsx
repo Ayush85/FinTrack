@@ -1,14 +1,8 @@
 import React, {useState} from 'react';
-import {
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import {Keyboard, Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {useFilters} from '../hooks';
 import {useTheme, useThemedStyles} from '../state/settings';
-import {FONTS, Palette, RADIUS, TOP_BAR} from '../theme';
+import {FONTS, Palette, RADIUS} from '../theme';
 import {Transaction, TypeFilter} from '../types';
 import {
   addDays,
@@ -18,19 +12,20 @@ import {
   rangeLabel,
 } from '../services/period';
 import {DateSheet} from './DateSheet';
+import {SIDE_ICONS} from './form';
 import {Empty} from './Notice';
-import {TransactionList} from './TransactionList';
+import {OnlyLine, TransactionList} from './TransactionList';
 import {Button} from './ui/Button';
 import {Icon} from './ui/Icon';
-import {Segmented} from './ui/Segmented';
+import {Segmented, SegmentedOption} from './ui/Segmented';
 import {Choices, Sheet} from './ui/Sheet';
 import {TopBar} from './ui/TopBar';
 import {Txt} from './ui/Txt';
 
-const TYPES: Array<{value: TypeFilter; label: string}> = [
+const TYPES: Array<SegmentedOption<TypeFilter>> = [
   {value: 'All', label: 'All'},
-  {value: 'Debit', label: 'Spent'},
-  {value: 'Credit', label: 'Received'},
+  {value: 'Debit', label: 'Expense', icon: SIDE_ICONS.Expense},
+  {value: 'Credit', label: 'Income', icon: SIDE_ICONS.Income},
 ];
 const ALL_ACCOUNTS = '';
 
@@ -63,7 +58,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setPanel(name);
   };
   const closePanel = () => setPanel(null);
-  const {range, account, search, filteredTransactions: shown} = filters;
+  const {
+    range,
+    account,
+    category,
+    search,
+    filteredTransactions: shown,
+  } = filters;
   const now = new Date();
   const setMonth = (d: Date) => {
     filters.setRange(periodAt('Month', d));
@@ -76,30 +77,41 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         : rangeLabel(range.from, range.to)
       : 'All dates';
   const filtered = Boolean(
-    range.from || account || search || filters.typeFilter !== 'All',
+    range.from || account || category || search || filters.typeFilter !== 'All',
+  );
+
+  const picker = (
+    label: string,
+    hint: string,
+    on: boolean,
+    name: 'dates' | 'account',
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      onPress={() => openPanel(name)}
+      style={({pressed}) => [
+        styles.control,
+        styles.picker,
+        on && styles.pickerOn,
+        pressed && styles.pressed,
+      ]}>
+      <Txt
+        size={14}
+        weight={600}
+        color={on ? 'onAccent' : 'ink'}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.15}
+        style={styles.pickerText}>
+        {label}
+      </Txt>
+      <Icon name="drop" size={18} color={on ? 'onAccent' : 'ink'} />
+    </Pressable>
   );
 
   return (
     <>
-      <TopBar
-        title="Transactions"
-        detail={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Opens a calendar"
-            onPress={() => openPanel('dates')}
-            style={styles.dates}>
-            <Txt
-              size={14}
-              weight={600}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.15}>
-              {dates}
-            </Txt>
-            <Icon name="drop" size={18} />
-          </Pressable>
-        }
-      />
+      <TopBar title="Transactions" />
       <TransactionList
         data={shown}
         refreshing={refreshing}
@@ -107,50 +119,40 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         onPressItem={onPressItem}
         header={
           <>
-            <View style={styles.row}>
-              <View style={[styles.control, styles.search]}>
-                <Icon name="search" size={20} color="soft" />
-                <TextInput
-                  value={search}
-                  onChangeText={filters.setSearch}
-                  placeholder="Search"
-                  placeholderTextColor={colors.soft}
-                  selectionColor={colors.soft}
-                  cursorColor={colors.ink}
-                  underlineColorAndroid="transparent"
-                  returnKeyType="search"
-                  accessibilityLabel="Search transactions"
-                  style={styles.input}
-                />
-                {search ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear search"
-                    hitSlop={14}
-                    onPress={() => filters.setSearch('')}>
-                    <Icon name="close" size={18} color="soft" />
-                  </Pressable>
-                ) : null}
-              </View>
-              {accounts.length > 1 ? (
+            <View style={[styles.control, styles.search]}>
+              <Icon name="search" size={20} color="soft" />
+              <TextInput
+                value={search}
+                onChangeText={filters.setSearch}
+                placeholder="Search"
+                placeholderTextColor={colors.soft}
+                selectionColor={colors.soft}
+                cursorColor={colors.ink}
+                underlineColorAndroid="transparent"
+                returnKeyType="search"
+                accessibilityLabel="Search transactions"
+                style={styles.input}
+              />
+              {search ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    account ? `Account: ${account}` : 'Filter by account'
-                  }
-                  onPress={() => openPanel('account')}
-                  style={[
-                    styles.control,
-                    styles.filter,
-                    !!account && styles.filterOn,
-                  ]}>
-                  <Icon
-                    name="filter"
-                    size={20}
-                    color={account ? 'onAccent' : 'ink'}
-                  />
+                  accessibilityLabel="Clear search"
+                  hitSlop={14}
+                  onPress={() => filters.setSearch('')}>
+                  <Icon name="close" size={18} color="soft" />
                 </Pressable>
               ) : null}
+            </View>
+            <View style={styles.row}>
+              {picker(dates, 'Opens a calendar', !!range.from, 'dates')}
+              {accounts.length > 1
+                ? picker(
+                    account ?? 'All accounts',
+                    'Chooses an account',
+                    !!account,
+                    'account',
+                  )
+                : null}
             </View>
             <Segmented
               options={TYPES}
@@ -158,6 +160,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onChange={filters.setTypeFilter}
             />
             {notice}
+            {category ? (
+              <OnlyLine
+                what={category}
+                onShowAll={() => filters.setCategory(null)}
+              />
+            ) : null}
           </>
         }
         empty={
@@ -199,10 +207,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           closePanel();
         }}
       />
-      <Sheet
-        visible={panel === 'account'}
-        title="Account"
-        onClose={closePanel}>
+      <Sheet visible={panel === 'account'} title="Account" onClose={closePanel}>
         <Choices
           options={[
             {key: ALL_ACCOUNTS, label: 'All accounts'},
@@ -211,7 +216,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           selected={account ?? ALL_ACCOUNTS}
           onPick={a => filters.setAccount(a || null)}
         />
-        <Button label={`Show ${shown.length}`} onPress={closePanel} />
+        <Button
+          label={`Show ${shown.length} ${
+            shown.length === 1 ? 'transaction' : 'transactions'
+          }`}
+          onPress={closePanel}
+        />
       </Sheet>
     </>
   );
@@ -219,14 +229,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    dates: {
-      height: TOP_BAR,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      flexShrink: 1,
-      marginRight: -4,
-    },
     row: {flexDirection: 'row', gap: 8},
     control: {
       height: 48,
@@ -236,7 +238,6 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.control,
     },
     search: {
-      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
@@ -251,6 +252,17 @@ const makeStyles = (c: Palette) =>
       includeFontPadding: false,
       color: c.ink,
     },
-    filter: {width: 48, alignItems: 'center', justifyContent: 'center'},
-    filterOn: {backgroundColor: c.accent, borderColor: c.accent},
+    picker: {
+      flex: 1,
+      height: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+      paddingLeft: 14,
+      paddingRight: 10,
+    },
+    pickerOn: {backgroundColor: c.accent, borderColor: c.accent},
+    pickerText: {flexShrink: 1},
+    pressed: {opacity: 0.7},
   });

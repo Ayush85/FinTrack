@@ -148,7 +148,10 @@ describe('daily allowance', () => {
   it('spreads what is left over the days left', () => {
     const a = dailyAllowance(budget(48310, 65000), now);
     expect([a.left, a.days, a.perDay, a.onPace]).toEqual([
-      16690, 7, 2384, true,
+      16690,
+      7,
+      2384,
+      true,
     ]);
   });
 
@@ -184,8 +187,8 @@ describe('amounts', () => {
   });
 
   it('keeps recharges as their own type', () => {
-    expect(typeFor('Spent', 'Mobile Recharge')).toBe('Recharge');
-    expect(typeFor('Spent', 'Payment')).toBe('Debit');
-    expect(typeFor('Received', 'Deposit')).toBe('Credit');
+    expect(typeFor('Expense', 'Mobile Recharge')).toBe('Recharge');
+    expect(typeFor('Expense', 'Payment')).toBe('Debit');
+    expect(typeFor('Income', 'Deposit')).toBe('Credit');
   });
 });
