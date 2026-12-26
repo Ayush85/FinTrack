@@ -52,11 +52,12 @@ Good to know
 | Feature graphic | feature-graphic-1024x500.png | 1024 × 500 PNG or JPEG, no transparency |
 | Phone screenshots | Download the `screen-api-36` artifact from the latest Android workflow run, or take 2 to 8 on your phone | 2 to 8, 16:9 or 9:16, 320 to 3840 px |
 
-## Release notes for 1.1.0 (max 500 characters)
+## Release notes for 1.7.0 (max 500 characters)
 
+• New glass design, light and dark, with income and expense clear on every row
+• Budgets, accounts per bank and wallet, merchant names and charts
+• Add, edit and search transactions, and spot recurring payments
+• App lock, CSV and PDF export, and a home screen widget
+• More accurate SMS sorting, done on your phone
 • Works on Android 17 and still supports Android 7.0 and up
-• Faster and more accurate transaction detection, including amounts without decimals
-• Mobile recharges now count as money spent
-• Clearer screen when SMS access is off, with a shortcut to Settings
-• Stronger privacy: no internet permission, personal messages skipped
-• New app icon
+• No internet permission: your messages never leave the phone

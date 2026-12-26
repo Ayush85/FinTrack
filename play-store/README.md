@@ -1,4 +1,4 @@
-# Getting FinTrack 1.1.0 onto Google Play
+# Getting FinTrack 1.7.0 onto Google Play
 
 Everything that can be prepared in the repo is in this folder. These are the steps that are
 yours to do, in order.
@@ -19,7 +19,7 @@ yours to do, in order.
 | | |
 |---|---|
 | Package | `com.infoharness.fintrack` |
-| Version | 1.1.0 (versionCode 9) |
+| Version | 1.7.0 (versionCode 15) |
 | Target SDK | 37, Android 17 (Play currently requires 36 or higher) |
 | Min SDK | 24, Android 7.0 |
 | Permissions | `READ_SMS` only |
