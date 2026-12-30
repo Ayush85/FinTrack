@@ -1,7 +1,13 @@
 import React, {useCallback, useMemo} from 'react';
 import {FlatList, Pressable, StyleSheet, View} from 'react-native';
 import {Transaction} from '../types';
-import {formatMoney, formatTotal, isOutflow, signed} from '../utils';
+import {
+  formatMoney,
+  formatTotal,
+  isOutflow,
+  signed,
+  spokenForeign,
+} from '../utils';
 import {detailOf, titleOf} from '../services/describe';
 import {DayGroup, dayLabel, groupByDay} from '../services/period';
 import {SPACE} from '../theme';
@@ -35,13 +41,15 @@ export const TransactionRow: React.FC<{
       lead={<DirectionTile out={out} />}
       title={title}
       sub={detail}
-      spoken={`${out ? 'Expense' : 'Income'}, ${title}, Rs ${formatMoney(
-        t.amount,
-      )}, ${detail}`}
+      spoken={`${out ? 'Expense' : 'Income'}, ${title}, ${
+        t.currency
+          ? spokenForeign(t.amount, t.currency)
+          : `Rs ${formatMoney(t.amount)}`
+      }, ${detail}`}
       hint="Edit this transaction"
       onPress={() => onPress(t)}
       chevron
-      right={<SignedAmount amount={t.amount} out={out} />}
+      right={<SignedAmount amount={t.amount} out={out} currency={t.currency} />}
     />
   );
 };
@@ -75,8 +83,8 @@ const DayCard = React.memo<{
     <CardHeader
       title={dayLabel(group.date)}
       right={
-        // With one row, the total would only repeat it.
-        group.items.length > 1 ? (
+        // With one row in it, the total would only repeat that row.
+        group.counted > 1 ? (
           <View style={styles.totals}>
             {group.received ? (
               <Txt size={14} weight={600} color="received">

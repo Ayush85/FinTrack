@@ -1,4 +1,5 @@
 import {Transaction} from '../types';
+import {indianSenderName} from './smsParser';
 
 /**
  * Adds a readable merchant name and the account (bank or wallet) to an SMS transaction.
@@ -32,13 +33,30 @@ const PLATFORM_NAMES: Record<string, string> = {
   NT: 'Nepal Telecom',
 };
 
+/** Common Indian banks, by the name inside a sender such as "VM-HDFCBK-S". */
+const INDIAN_BANKS: Array<[RegExp, string]> = [
+  [/^HDFC/, 'HDFC Bank'],
+  [/^ICICI/, 'ICICI Bank'],
+  [/SBI/, 'SBI'],
+  [/^AXIS/, 'Axis Bank'],
+  [/^KOTAK/, 'Kotak Bank'],
+];
+
+/** The bank behind a sender. The same one whichever operator carried the SMS. */
+const senderName = (address: string): string => {
+  const indian = indianSenderName(address);
+  return indian
+    ? INDIAN_BANKS.find(([re]) => re.test(indian))?.[1] ?? indian
+    : address;
+};
+
 /** Words that end a merchant name. */
 const STOP =
-  /\s(?:on|via|ref|reference|avl|available|bal|balance|dated|date|for|from|with|is|has|txn|transaction|thank|rs|npr|inr)\b|\sa\/c\b|[.,;:()|]|\s\d/i;
+  /\s(?:on|via|ref|reference|avl|available|bal|balance|dated|date|for|from|with|is|has|refno|txn|transaction|thank|rs|npr|inr)\b|\sa\/c\b|[.,;:()|]|\s\d/i;
 
 /** Words that are never a merchant: currency codes and generic SMS words. */
 const NOT_A_NAME =
-  /^(?:npr|nrs|rs|inr|usd|eur|gbp|sgd|aud|cad|jpy|cny|aed|qar|sar|myr|thb|hkd|chf|krw|dear|customer|sir|madam|user|you|your|self|the|a|an|a\/c|ac|acct|account|card|debit|credit|mobile|amount|txn|transaction)$/i;
+  /^(?:neft|imps|rtgs|upi|npr|nrs|rs|inr|usd|eur|gbp|sgd|aud|cad|jpy|cny|aed|qar|sar|myr|thb|hkd|chf|krw|dear|customer|sir|madam|user|you|your|self|the|a|an|a\/c|ac|acct|account|card|debit|credit|mobile|amount|txn|transaction)$/i;
 
 /** True when a name is a currency code or a generic word, e.g. "Npr" from "by NPR 2,460". */
 export const isNotAName = (name: string): boolean =>
@@ -67,7 +85,9 @@ const cleanName = (raw: string): string | null => {
 
 const CONTEXT_PATTERNS = [
   /\b(?:at|@)\s+([A-Za-z][^\n]{1,40})/i,
-  /\b(?:paid|payment|transferred|sent)\s+to\s+([A-Za-z][^\n]{1,40})/i,
+  /\b(?:paid|payment|transferred|sent|trf)\s+to\s+([A-Za-z][^\n]{1,40})/i,
+  // "Sent Rs.20.00 From HDFC Bank A/C *1234 To SWIGGY".
+  /\bsent\b[^]*?\bto\s+([A-Za-z][^\n]{1,40})/i,
   /\bby\s+([A-Za-z][^\n]{1,40})/i,
   /\bfrom\s+([A-Za-z][^\n]{1,40})/i,
 ];
@@ -102,7 +122,7 @@ export const extractAccount = (
   platform: string,
   address: string,
 ): string => {
-  const name = PLATFORM_NAMES[platform] ?? address ?? 'Unknown';
+  const name = PLATFORM_NAMES[platform] ?? senderName(address ?? 'Unknown');
   const digits = body.match(ACCOUNT_DIGITS);
   return digits ? `${name} ••${digits[1].slice(-4)}` : name;
 };

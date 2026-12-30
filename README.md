@@ -89,7 +89,7 @@ The `SMSModule.kt` bridge allows the application to query the Android Telephony 
 
 ### 2. Transaction Parsing
 Located in `src/services/smsParser.ts`, the app uses regex patterns to identify:
-- **Currency**: Extracts amounts after `NPR`, `Rs`, `INR` or `रु`, skipping balance figures.
+- **Currency**: Nepali rupees (`NPR`, `Rs`, `रु`) make up every total, budget and chart. An SMS that gives only another currency (`INR`, `USD`, `EUR` and others) is listed in that currency and never added to them. `Rs` means Indian rupees only when the sender has India's official form, such as `VM-HDFCBK-S`.
 - **Privacy**: Skips messages from personal phone numbers and OTP messages.
 - **Types**: Identifies 'Debit', 'Credit', and 'Recharge'.
 - **Categories**: Detects specific keywords for Wallet Loads and Mobile Recharges.

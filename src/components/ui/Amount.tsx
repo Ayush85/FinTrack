@@ -9,18 +9,22 @@ import {
 } from 'react-native';
 import {useTheme} from '../../state/settings';
 import {FONTS} from '../../theme';
-import {formatMoney, signed} from '../../utils';
+import {ForeignCurrency, currencySign, moneyOf, signed} from '../../utils';
 import {Icon} from './Icon';
 import {Txt} from './Txt';
 import {useFocusOnOpen} from './useFocusOnOpen';
 
-/** An amount in a list: a minus for money out, a plus and green for money in. */
-export const SignedAmount: React.FC<{amount: number; out: boolean}> = ({
-  amount,
-  out,
-}) => (
+/**
+ * An amount in a list: a minus for money out, a plus and green for money in. Other currencies
+ * carry their sign; Nepali rupees go without.
+ */
+export const SignedAmount: React.FC<{
+  amount: number;
+  out: boolean;
+  currency?: ForeignCurrency;
+}> = ({amount, out, currency}) => (
   <Txt size={16} weight={700} color={out ? 'ink' : 'received'}>
-    {signed(formatMoney(amount), out)}
+    {signed(moneyOf({amount, currency}), out)}
   </Txt>
 );
 
@@ -75,14 +79,16 @@ export const AmountInput: React.FC<{
   autoFocus?: boolean;
   /** Shows a sign, and a pencil because the amount is already filled in. */
   out?: boolean;
-}> = ({value, onChange, label, autoFocus, out}) => {
+  /** Unset for Nepali rupees. */
+  currency?: ForeignCurrency;
+}> = ({value, onChange, label, autoFocus, out, currency}) => {
   const colors = useTheme();
   const ref = useFocusOnOpen(!!autoFocus);
   return (
     <View style={[styles.row, styles.center]}>
       {out === undefined ? null : <Sign out={out} />}
       <Txt size={20} weight={600} color="soft">
-        Rs
+        {currencySign(currency)}
       </Txt>
       <TextInput
         ref={ref}

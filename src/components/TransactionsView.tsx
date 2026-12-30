@@ -11,6 +11,7 @@ import {
   periodFromRange,
   rangeLabel,
 } from '../services/period';
+import {CURRENCY_NAMES, ForeignCurrency} from '../utils';
 import {DateSheet} from './DateSheet';
 import {SIDE_ICONS} from './form';
 import {Empty} from './Notice';
@@ -62,6 +63,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     range,
     account,
     category,
+    currency,
     search,
     filteredTransactions: shown,
   } = filters;
@@ -76,8 +78,18 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         ? monthLabel(range.from)
         : rangeLabel(range.from, range.to)
       : 'All dates';
+  const only =
+    category ??
+    (currency && currency in CURRENCY_NAMES
+      ? CURRENCY_NAMES[currency as ForeignCurrency]
+      : null);
   const filtered = Boolean(
-    range.from || account || category || search || filters.typeFilter !== 'All',
+    range.from ||
+      account ||
+      category ||
+      currency ||
+      search ||
+      filters.typeFilter !== 'All',
   );
 
   const picker = (
@@ -160,12 +172,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               onChange={filters.setTypeFilter}
             />
             {notice}
-            {category ? (
-              <OnlyLine
-                what={category}
-                onShowAll={() => filters.setCategory(null)}
-              />
-            ) : null}
+            {only ? <OnlyLine what={only} onShowAll={filters.showAll} /> : null}
           </>
         }
         empty={

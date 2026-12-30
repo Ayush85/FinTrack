@@ -80,7 +80,7 @@ describe('toCsv', () => {
     const [row] = buildExportRows([at('NPR 1,250.00 "paid" to SHOP')]);
     const line = toCsv([row]).split('\n')[1];
     expect(line).toBe(
-      ',NABIL_ALERT,2026-12-20,"NPR 1,250.00 ""paid"" to SHOP",Payment,Debit,1250,rules,Payment,Debit,1250,,',
+      ',NABIL_ALERT,2026-12-20,"NPR 1,250.00 ""paid"" to SHOP",Payment,Debit,1250,rules,Payment,Debit,1250,,,NPR',
     );
   });
 });

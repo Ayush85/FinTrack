@@ -92,8 +92,8 @@ describe('csv', () => {
       t(new Date(2026, 11, 2), 10, {note: '=1+1, "x"', merchant: 'A'}),
     ]);
     expect(csv.split('\r\n')).toEqual([
-      'Date,Type,Amount (NPR),Category,Merchant,Account,Note',
-      `2/12/2026,Debit,10.00,Payment,A,Nabil Bank,"'=1+1, ""x"""`,
+      'Date,Type,Amount,Currency,Category,Merchant,Account,Note',
+      `2/12/2026,Debit,10.00,NPR,Payment,A,Nabil Bank,"'=1+1, ""x"""`,
     ]);
   });
 });

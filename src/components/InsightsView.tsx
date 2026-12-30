@@ -19,7 +19,18 @@ import {
 import {ShowOnly} from '../hooks';
 import {shortAccount} from '../services/describe';
 import {Transaction} from '../types';
-import {formatMoney, formatTotal, parseAmountInput, signed} from '../utils';
+import {
+  CURRENCY_NAMES,
+  CurrencyTotal,
+  HOME_CURRENCY,
+  currencyCode,
+  formatForeign,
+  formatTotal,
+  isHomeCurrency,
+  moneyOf,
+  parseAmountInput,
+  signed,
+} from '../utils';
 import {useTheme, useThemedStyles} from '../state/settings';
 import {Palette, SPACE} from '../theme';
 import {ALL_CATEGORIES, CATEGORY_ICONS} from './form';
@@ -40,6 +51,8 @@ interface InsightsViewProps {
   trend: MonthTotal[];
   shares: CategoryShare[];
   recurring: Recurring[];
+  /** This month's money in other currencies, each on its own. */
+  foreign: CurrencyTotal[];
   onSetBudget: (key: string, limit: number) => void;
   onPressItem: (txn: Transaction) => void;
   /** Opens the Transactions tab with only these. */
@@ -264,6 +277,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   trend,
   shares,
   recurring,
+  foreign,
   onSetBudget,
   onPressItem,
   onShowOnly,
@@ -309,7 +323,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const inside = useMemo(
     () =>
       ofType(inPeriod(transactions, periodAt('Month', new Date())), 'Debit')
-        .filter(t => t.category === category)
+        .filter(t => t.category === category && isHomeCurrency(t))
         .sort((a, b) => b.amount - a.amount),
     [transactions, category],
   );
@@ -459,12 +473,54 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           )}
         </Card>
 
+        {foreign.length ? (
+          <Card list>
+            <CardHeader
+              title="Other currencies"
+              right={
+                <Txt size={13} color="mid">
+                  Not in your totals
+                </Txt>
+              }
+            />
+            {foreign.map((f, i) => (
+              <Row
+                key={f.currency}
+                first={i === 0}
+                title={CURRENCY_NAMES[f.currency]}
+                sub={`${f.count} ${
+                  f.count === 1 ? 'transaction' : 'transactions'
+                }`}
+                chevron
+                hint="Shows them"
+                onPress={() =>
+                  onShowOnly({currency: f.currency, range: thisMonth()})
+                }
+                right={
+                  <View style={styles.stackRight}>
+                    {f.spent ? (
+                      <Txt weight={700}>
+                        {signed(formatForeign(f.spent, f.currency), true)}
+                      </Txt>
+                    ) : null}
+                    {f.received ? (
+                      <Txt weight={700} color="received">
+                        {signed(formatForeign(f.received, f.currency), false)}
+                      </Txt>
+                    ) : null}
+                  </View>
+                }
+              />
+            ))}
+          </Card>
+        ) : null}
+
         <Card list>
           <CardHeader title="Regular payments" />
           {recurring.length ? (
             recurring.map((r, i) => (
               <Row
-                key={r.merchant}
+                key={`${currencyCode(r.currency)} ${r.merchant}`}
                 first={i === 0}
                 title={r.merchant}
                 sub={`${r.cadence}, next about ${shortDate(r.next)}`}
@@ -473,7 +529,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 onPress={() => onShowOnly({search: r.merchant})}
                 right={
                   <Txt size={16} weight={700}>
-                    {formatMoney(r.amount)}
+                    {moneyOf(r)}
                   </Txt>
                 }
               />
@@ -552,7 +608,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             label={`See all ${inside.length}`}
             onPress={() => {
               setViewing(false);
-              onShowOnly({type: 'Debit', category, range: thisMonth()});
+              onShowOnly({
+                type: 'Debit',
+                category,
+                currency: HOME_CURRENCY,
+                range: thisMonth(),
+              });
             }}
           />
         ) : null}
@@ -663,6 +724,7 @@ const makeStyles = (c: Palette) =>
     },
     bar: {width: 12, borderTopLeftRadius: 4, borderTopRightRadius: 4},
     columns: {flexDirection: 'row'},
+    stackRight: {alignItems: 'flex-end', gap: 2},
     // Lines the headings up with the amounts, which have an arrow after them.
     columnHeads: {marginRight: 16},
     categoryTop: {

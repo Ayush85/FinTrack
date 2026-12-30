@@ -7,7 +7,7 @@ import {TransactionCategory} from '../constants';
 import {CASH_ACCOUNT} from '../services/enrich';
 import {nameOf} from '../services/describe';
 import {dayLabel} from '../services/period';
-import {isOutflow, parseAmountInput} from '../utils';
+import {CURRENCY_NAMES, isOutflow, parseAmountInput} from '../utils';
 import {
   ALL_CATEGORIES,
   SIDES,
@@ -134,10 +134,15 @@ export const EditSheet: React.FC<EditSheetProps> = ({
             onChange={setText}
             label="Amount"
             out={side === 'Expense'}
+            currency={transaction.currency}
           />
           {amount === null ? (
             <Txt size={13} color="danger" style={styles.center}>
               Enter an amount above 0, like 1250 or 1250.50
+            </Txt>
+          ) : transaction.currency ? (
+            <Txt size={13} color="mid" style={styles.center}>
+              {CURRENCY_NAMES[transaction.currency]}, not in your totals
             </Txt>
           ) : null}
         </View>

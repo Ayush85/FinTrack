@@ -1,5 +1,5 @@
 import {Transaction} from '../types';
-import {isDateInFilterRange, isOutflow} from '../utils';
+import {isDateInFilterRange, isHomeCurrency, isOutflow} from '../utils';
 
 /** Budget key: a category, or ALL_SPENDING for the month's total spending. */
 export const ALL_SPENDING = 'All spending';
@@ -25,7 +25,7 @@ export const budgetProgress = (
   now: Date = new Date(),
 ): BudgetProgress[] => {
   const spent: Record<string, number> = {[ALL_SPENDING]: 0};
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     if (isOutflow(t) && isDateInFilterRange(t.date, 'Month', now)) {
       spent[ALL_SPENDING] += t.amount;
       spent[t.category] = (spent[t.category] ?? 0) + t.amount;
@@ -60,7 +60,7 @@ export const accountSummaries = (
   now: Date = new Date(),
 ): AccountSummary[] => {
   const byAccount = new Map<string, AccountSummary>();
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     if (!isDateInFilterRange(t.date, 'Month', now)) {
       continue;
     }

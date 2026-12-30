@@ -14,6 +14,7 @@ import {
 import {DateSheet} from './DateSheet';
 import {Empty} from './Notice';
 import {Summary} from './Summary';
+import {foreignTotals} from '../utils';
 import {OnlyLine, TransactionList} from './TransactionList';
 import {IconButton} from './ui/Button';
 import {TopBar} from './ui/TopBar';
@@ -45,6 +46,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     [transactions, period],
   );
   const totals = useMemo(() => totalsOf(inDates), [inDates]);
+  const foreign = useMemo(() => foreignTotals(inDates), [inDates]);
   const bars = useMemo(
     () => dayBars(transactions, period.to),
     [transactions, period],
@@ -91,6 +93,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <>
             <Summary
               totals={totals}
+              foreign={foreign}
               bars={bars}
               period={period}
               type={type}

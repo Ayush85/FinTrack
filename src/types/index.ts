@@ -1,10 +1,13 @@
 import {TransactionCategory, TransactionType} from '../constants';
+import type {ForeignCurrency} from '../utils/currency';
 
 export interface Transaction {
   /** Stable id built from sender, time and text, used as the list key. */
   id: string;
   type: TransactionType;
   amount: number;
+  /** Set when the amount is not in Nepali rupees. Such amounts stay out of every rupee total. */
+  currency?: ForeignCurrency;
   category: TransactionCategory;
   message: string;
   address: string;

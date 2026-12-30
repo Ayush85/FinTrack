@@ -1,5 +1,11 @@
 import {Transaction} from '../types';
-import {formatDate, isOutflow} from '../utils';
+import {
+  ForeignCurrency,
+  currencyCode,
+  formatDate,
+  isHomeCurrency,
+  isOutflow,
+} from '../utils';
 
 const DAY = 24 * 60 * 60 * 1000;
 const MONTHS = [
@@ -43,7 +49,7 @@ export const monthlyTrend = (
       received: 0,
     });
   }
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     const d = new Date(t.date);
     const row = rows.find(
       r => r.year === d.getFullYear() && r.month === d.getMonth(),
@@ -72,7 +78,7 @@ export const categoryShares = (
 ): CategoryShare[] => {
   const totals = new Map<string, number>();
   let all = 0;
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     const d = new Date(t.date);
     if (
       isOutflow(t) &&
@@ -96,6 +102,8 @@ export interface Recurring {
   merchant: string;
   /** Median amount. */
   amount: number;
+  /** Unset for Nepali rupees. */
+  currency?: ForeignCurrency;
   cadence: 'Weekly' | 'Monthly' | 'Yearly';
   count: number;
   last: Date;
@@ -119,14 +127,16 @@ const median = (xs: number[]) => {
 };
 
 /**
- * Spending that repeats: the same merchant, a similar amount (within 15% of the median),
+ * Spending that repeats: the same merchant and currency, a similar amount (within 15% of the median),
  * at a steady weekly, monthly or yearly gap. Needs 3 payments (2 for yearly).
  */
 export const detectRecurring = (transactions: Transaction[]): Recurring[] => {
   const byMerchant = new Map<string, Transaction[]>();
   for (const t of transactions) {
-    const key = (t.merchant || t.account || t.address).trim().toLowerCase();
-    if (isOutflow(t) && key) {
+    const name = (t.merchant || t.account || t.address).trim().toLowerCase();
+    // One merchant paid in two currencies is two payments: their amounts can't be compared.
+    const key = `${currencyCode(t.currency)} ${name}`;
+    if (isOutflow(t) && name) {
       byMerchant.set(key, [...(byMerchant.get(key) ?? []), t]);
     }
   }
@@ -159,6 +169,7 @@ export const detectRecurring = (transactions: Transaction[]): Recurring[] => {
         similar[0].account ||
         similar[0].address,
       amount: Math.round(median(similar.map(t => t.amount)) * 100) / 100,
+      currency: similar[0].currency,
       cadence: cadence.name,
       count: similar.length,
       last,
@@ -178,7 +189,8 @@ const csvCell = (v: string | number) => {
 export const EXPORT_HEADER = [
   'Date',
   'Type',
-  'Amount (NPR)',
+  'Amount',
+  'Currency',
   'Category',
   'Merchant',
   'Account',
@@ -190,6 +202,7 @@ export const exportRows = (transactions: Transaction[]): string[][] =>
     formatDate(t.date),
     t.type,
     t.amount.toFixed(2),
+    currencyCode(t.currency),
     t.category,
     t.merchant ?? '',
     t.account ?? '',

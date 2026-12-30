@@ -1,4 +1,5 @@
 import {SMSMessage} from '../types';
+import {currencyCode} from '../utils/currency';
 import {isPersonalNumber, parseMessage} from './smsParser';
 
 /**
@@ -8,7 +9,8 @@ import {isPersonalNumber, parseMessage} from './smsParser';
  */
 
 const NOT_A_TRANSACTION = 'Not a transaction';
-const OTP = /\botp\b|one[- ]time (?:password|pin|code)|verification code|security code/i;
+const OTP =
+  /\botp\b|one[- ]time (?:password|pin|code)|verification code|security code/i;
 
 /** Newest messages exported at most. */
 export const EXPORT_ROW_LIMIT = 3000;
@@ -17,10 +19,16 @@ const SCRUBBERS: Array<[RegExp, string]> = [
   // Email addresses.
   [/[\w.+-]+@[\w-]+\.[\w.]+/g, '<EMAIL>'],
   // Greeting names: "Dear Ram Bahadur," -> "Dear <NAME>,". Without a comma, only the next word.
-  [/\b(Dear|Hi|Hello)\s+[A-Za-z.]+(?:\s+[A-Za-z.]+){0,3}(?=\s*,)/gi, '$1 <NAME>'],
+  [
+    /\b(Dear|Hi|Hello)\s+[A-Za-z.]+(?:\s+[A-Za-z.]+){0,3}(?=\s*,)/gi,
+    '$1 <NAME>',
+  ],
   [/\b(Dear|Hi|Hello)\s+(?!<NAME>)[A-Za-z.]+\b/gi, '$1 <NAME>'],
   // Names after from/to/by: "from RAM SHARMA" -> "from <NAME>". Merchants are masked too.
-  [/\b(from|to|by)\s+(?:Mr\.?|Mrs\.?|Ms\.?)?\s*[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){1,3}/g, '$1 <NAME>'],
+  [
+    /\b(from|to|by)\s+(?:Mr\.?|Mrs\.?|Ms\.?)?\s*[A-Z][A-Za-z]+(?:\s+[A-Z][A-Za-z]+){1,3}/g,
+    '$1 <NAME>',
+  ],
   // Masked account numbers such as XXXX1234 or **1234: keep the mask, hide the digits.
   [/([Xx*]{2,})\d{2,}/g, '$1####'],
   // Reference and transaction ids: tokens of 6+ characters that mix letters and digits.
@@ -33,7 +41,10 @@ const SCRUBBERS: Array<[RegExp, string]> = [
 
 /** Masks names, account numbers, phone numbers and reference ids. Amounts and dates stay. */
 export const scrubBody = (text: string): string =>
-  SCRUBBERS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);
+  SCRUBBERS.reduce(
+    (out, [pattern, replacement]) => out.replace(pattern, replacement),
+    text,
+  );
 
 export interface ExportRow {
   sender: string;
@@ -48,6 +59,8 @@ export interface ExportRow {
   ruleCategory: string;
   ruleType: string;
   ruleAmount: string;
+  /** The currency of both amounts, e.g. NPR or INR. */
+  currency: string;
   /** The small classifier's guess, when a model is given. */
   modelLabel: string;
   modelConfidence: string;
@@ -73,7 +86,12 @@ export interface ExportOptions {
 export const isExportable = (msg: SMSMessage): boolean => {
   const body = msg.body ?? '';
   const address = (msg.address ?? '').trim();
-  return body.length > 0 && address.length > 0 && !isPersonalNumber(address) && !OTP.test(body);
+  return (
+    body.length > 0 &&
+    address.length > 0 &&
+    !isPersonalNumber(address) &&
+    !OTP.test(body)
+  );
 };
 
 const dayOf = (value: SMSMessage['date']): string => {
@@ -116,6 +134,7 @@ export const buildExportRows = (
         ruleCategory,
         ruleType,
         ruleAmount,
+        currency: txn ? currencyCode(txn.currency) : '',
         modelLabel: guess?.label ?? '',
         modelConfidence: guess ? guess.confidence.toFixed(2) : '',
         check: !edit && guess && guess.label !== ruleCategory ? 'yes' : '',
@@ -141,6 +160,7 @@ export const EXPORT_HEADER = [
   'rule_amount',
   'model_label',
   'model_confidence',
+  'currency',
 ];
 
 /** CSV ready for a spreadsheet: fix label, type or amount where they are wrong. */
@@ -162,6 +182,7 @@ export const toCsv = (rows: ExportRow[]): string =>
         r.ruleAmount,
         r.modelLabel,
         r.modelConfidence,
+        r.currency,
       ]
         .map(csvCell)
         .join(','),

@@ -152,3 +152,23 @@ test('explains SMS access before Android asks for it', async () => {
   expect(request).toHaveBeenCalledTimes(1);
   expect(texts()).toEqual(expect.arrayContaining(['SMS is off', 'Turn on']));
 });
+
+test('other currencies are listed in their own currency and stay out of the totals', async () => {
+  const sms = (address: string, body: string) => ({address, body, date: Date.now()});
+  NativeModules.SMSModule.getMessages.mockResolvedValueOnce([
+    sms('NABIL', 'A/c debited NPR 120.00 for purchase'),
+    sms('NABIL', 'Card XX1234 used for USD 12.99 at NOTION on 20-12-2026'),
+    sms('VM-HDFCBK-S', 'Rs.500.00 debited from A/c XX1234 at SWIGGY'),
+  ]);
+  await open();
+  expect(texts()).toEqual(
+    expect.arrayContaining(['120', '−120', '−$12.99', '−₹500', 'Also −₹500, −$12.99']),
+  );
+  await press('Insights');
+  expect(texts()).toEqual(expect.arrayContaining(['Other currencies', '100% of spending']));
+  await press('US dollars');
+  expect(texts()).toEqual(expect.arrayContaining(['Only US dollars', '−$12.99']));
+  expect(texts()).not.toContain('−₹500');
+  await press('Show all');
+  expect(texts()).toContain('−₹500');
+});

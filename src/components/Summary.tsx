@@ -3,7 +3,13 @@ import {Pressable, StyleSheet, View} from 'react-native';
 import {useTheme, useThemedStyles} from '../state/settings';
 import {Palette, RADIUS} from '../theme';
 import {TypeFilter} from '../types';
-import {formatTotal} from '../utils';
+import {
+  CurrencyTotal,
+  formatForeign,
+  formatTotal,
+  signed,
+  spokenForeign,
+} from '../utils';
 import {
   DayBar,
   Period,
@@ -37,6 +43,8 @@ const plus = StyleSheet.create({
 
 interface SummaryProps {
   totals: Totals;
+  /** Money in other currencies, which the totals leave out. */
+  foreign: CurrencyTotal[];
   bars: DayBar[];
   period: Period;
   type: TypeFilter;
@@ -48,6 +56,7 @@ interface SummaryProps {
 /** Money out and in for the chosen dates, over one bar for each day of the month. */
 export const Summary: React.FC<SummaryProps> = ({
   totals,
+  foreign,
   bars,
   period,
   type,
@@ -100,12 +109,40 @@ export const Summary: React.FC<SummaryProps> = ({
     );
   };
 
+  const also = foreign.flatMap(f =>
+    [
+      {amount: f.spent, out: true},
+      {amount: f.received, out: false},
+    ]
+      .filter(x => x.amount > 0)
+      .map(({amount, out}) => ({
+        text: signed(formatForeign(amount, f.currency), out),
+        spoken: `${out ? 'expense' : 'income'} ${spokenForeign(
+          amount,
+          f.currency,
+        )}`,
+      })),
+  );
+
   return (
     <Card>
       <View style={styles.totals}>
         {total('Debit')}
         {total('Credit')}
       </View>
+      {also.length ? (
+        <Txt
+          size={13}
+          weight={600}
+          color="mid"
+          numberOfLines={2}
+          accessibilityLabel={`Not in these totals: ${also
+            .map(a => a.spoken)
+            .join(', ')}`}
+          style={styles.also}>
+          Also {also.map(a => a.text).join(', ')}
+        </Txt>
+      ) : null}
       <View style={styles.bars}>
         {bars.map(b => {
           const on = b.date >= period.from && b.date <= period.to;
@@ -208,6 +245,7 @@ const makeStyles = (c: Palette) =>
       gap: 8,
     },
     totalValue: {letterSpacing: -0.9},
+    also: {marginTop: 10, marginHorizontal: 2},
     bars: {flexDirection: 'row', height: BAR_AREA, marginTop: 12},
     day: {
       flex: 1,

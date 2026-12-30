@@ -41,7 +41,8 @@ import {
   detectRecurring,
   monthlyTrend,
 } from '../services/analytics';
-import {oldestDay} from '../services/period';
+import {inPeriod, oldestDay, periodAt} from '../services/period';
+import {foreignTotals} from '../utils';
 import {exportCsv, exportPdf} from '../services/exporter';
 import {updateWidget} from '../services/widget';
 import {useSettings, useTheme} from '../state/settings';
@@ -133,6 +134,11 @@ const FinTrack: React.FC = () => {
   );
   const recurring = useMemo(
     () => detectRecurring(allTransactions),
+    [allTransactions],
+  );
+  const foreign = useMemo(
+    () =>
+      foreignTotals(inPeriod(allTransactions, periodAt('Month', new Date()))),
     [allTransactions],
   );
   const alerts: Tab[] = budgets.some(b => b.status !== 'ok')
@@ -228,6 +234,7 @@ const FinTrack: React.FC = () => {
         trend={trend}
         shares={shares}
         recurring={recurring}
+        foreign={foreign}
         onSetBudget={(key, limit) => change(d => setBudget(d, key, limit))}
       />
     );

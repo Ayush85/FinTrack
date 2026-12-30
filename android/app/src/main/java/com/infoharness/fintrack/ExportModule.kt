@@ -80,7 +80,7 @@ class ExportModule(reactContext: ReactApplicationContext) :
     val margin = 36f
     val lineHeight = 16f
     // Column widths as shares of the printable width; matches EXPORT_HEADER in JS.
-    val weights = floatArrayOf(0.12f, 0.09f, 0.13f, 0.15f, 0.18f, 0.17f, 0.16f)
+    val weights = floatArrayOf(0.11f, 0.09f, 0.11f, 0.09f, 0.14f, 0.16f, 0.16f, 0.14f)
     val usable = pageWidth - 2 * margin
     val text = Paint().apply { textSize = 9f; isAntiAlias = true }
     val bold = Paint(text).apply { typeface = Typeface.DEFAULT_BOLD }

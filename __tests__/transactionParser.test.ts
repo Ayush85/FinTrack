@@ -1,5 +1,5 @@
 import {
-  extractAmount,
+  extractMoney,
   isPersonalNumber,
   parseMessage,
   parseTransactions,
@@ -54,7 +54,9 @@ describe('parseTransactions', () => {
   });
 
   it('ignores the balance when finding the amount', () => {
-    expect(extractAmount('Avl Bal NPR 9,000.00. A/c debited NPR 120.50')).toBeCloseTo(120.5);
+    expect(extractMoney('Avl Bal NPR 9,000.00. A/c debited NPR 120.50')).toEqual({
+      amount: 120.5,
+    });
   });
 
   it('skips messages with no amount, no date or no transaction words', () => {

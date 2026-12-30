@@ -1,6 +1,6 @@
 import {SMS_LOOKBACK_DAYS} from '../constants';
 import {DateRange, Transaction, TypeFilter} from '../types';
-import {isInDateRange, isOutflow} from '../utils';
+import {isHomeCurrency, isInDateRange, isOutflow} from '../utils';
 
 /** The dates Home shows, and the day bars, groups and labels made from them. */
 
@@ -38,8 +38,7 @@ export const addDays = (d: Date, n: number) =>
 export const isSameDay = (a: Date, b: Date) =>
   a.toDateString() === b.toDateString();
 const earlier = (a: Date, b: Date) => (a < b ? a : b);
-const lastOfMonth = (d: Date) =>
-  new Date(d.getFullYear(), d.getMonth() + 1, 0);
+const lastOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0);
 /** Whole days between two midnights, right across a clock change too. */
 const daysBetween = (a: Date, b: Date) =>
   Math.round((b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
@@ -82,10 +81,7 @@ export const periodFromRange = (
 /** Oldest day with anything to show: the first entry, or as far back as SMS are read. */
 export const oldestDay = (transactions: Transaction[], now = new Date()) => {
   const limit = addDays(now, -SMS_LOOKBACK_DAYS);
-  return transactions.reduce(
-    (min, t) => earlier(min, dayOf(t.date)),
-    limit,
-  );
+  return transactions.reduce((min, t) => earlier(min, dayOf(t.date)), limit);
 };
 
 /** The period before (-1) or after (1). Null when that would leave the days we have. */
@@ -162,9 +158,10 @@ export interface Totals {
   received: number;
 }
 
+/** In Nepali rupees. Other currencies are left out. */
 export const totalsOf = (transactions: Transaction[]): Totals => {
   const totals = {spent: 0, received: 0};
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     totals[isOutflow(t) ? 'spent' : 'received'] += t.amount;
   }
   return totals;
@@ -194,7 +191,7 @@ export const dayBars = (
       return {date, future: date > today, spent: 0, received: 0};
     },
   );
-  for (const t of transactions) {
+  for (const t of transactions.filter(isHomeCurrency)) {
     if (t.date.getFullYear() === year && t.date.getMonth() === month) {
       bars[t.date.getDate() - 1][isOutflow(t) ? 'spent' : 'received'] +=
         t.amount;
@@ -207,6 +204,8 @@ export interface DayGroup extends Totals {
   key: string;
   date: Date;
   items: Transaction[];
+  /** How many of the items are in Nepali rupees, so in the totals. */
+  counted: number;
 }
 
 /** Splits a list that is sorted newest first into days, each with its totals. */
@@ -216,11 +215,21 @@ export const groupByDay = (transactions: Transaction[]): DayGroup[] => {
     const key = t.date.toDateString();
     let group = groups[groups.length - 1];
     if (!group || group.key !== key) {
-      group = {key, date: dayOf(t.date), items: [], spent: 0, received: 0};
+      group = {
+        key,
+        date: dayOf(t.date),
+        items: [],
+        counted: 0,
+        spent: 0,
+        received: 0,
+      };
       groups.push(group);
     }
     group.items.push(t);
-    group[isOutflow(t) ? 'spent' : 'received'] += t.amount;
+    if (isHomeCurrency(t)) {
+      group.counted += 1;
+      group[isOutflow(t) ? 'spent' : 'received'] += t.amount;
+    }
   }
   return groups;
 };

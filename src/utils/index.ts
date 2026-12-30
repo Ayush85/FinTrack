@@ -1,4 +1,12 @@
 import {Transaction, ExpenseAnalysis, DateFilter, DateRange} from '../types';
+import {
+  CURRENCY_NAMES,
+  currencyCode,
+  formatForeign,
+  isHomeCurrency,
+} from './currency';
+
+export * from './currency';
 
 /** Money leaving the account: debits and mobile recharges. */
 export const isOutflow = (txn: Transaction): boolean =>
@@ -67,7 +75,7 @@ export const analyzeTransactions = (
     ['month', 'Month'],
   ];
 
-  for (const txn of transactions) {
+  for (const txn of transactions.filter(isHomeCurrency)) {
     const key = isOutflow(txn) ? 'spent' : 'credited';
     for (const [name, filter] of periods) {
       if (isDateInFilterRange(txn.date, filter, now)) {
@@ -92,6 +100,10 @@ const WHOLE_FORMAT = new Intl.NumberFormat('en-IN', {maximumFractionDigits: 0});
 /** As shown on screen: whole amounts without decimals, others with two. 1,23,456 or 99.50 */
 export const formatMoney = (amount: number): string =>
   Number.isInteger(amount) ? WHOLE_FORMAT.format(amount) : formatAmount(amount);
+
+/** An amount in its own currency: 1,250 for Nepali rupees, $12.99 or ₹500 for others. */
+export const moneyOf = (t: Pick<Transaction, 'amount' | 'currency'>): string =>
+  t.currency ? formatForeign(t.amount, t.currency) : formatMoney(t.amount);
 
 /** Marks money out with a minus and money in with a plus. */
 export const signed = (text: string, out: boolean): string =>
@@ -165,6 +177,9 @@ export const matchesSearch = (txn: Transaction, query: string): boolean => {
     txn.account ?? '',
     String(txn.amount),
     formatAmount(txn.amount),
+    currencyCode(txn.currency),
+    txn.currency ? CURRENCY_NAMES[txn.currency] : '',
+    txn.currency ? formatForeign(txn.amount, txn.currency) : '',
   ]
     .join(' ')
     .toLowerCase();
